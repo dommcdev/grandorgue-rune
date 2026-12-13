@@ -152,6 +152,7 @@ loader/GOOrganReader.cpp
 loader/cache/GOCache.cpp
 loader/cache/GOCacheCleaner.cpp
 loader/cache/GOCacheWriter.cpp
+loader/hauptwerk/pugixml/pugixml.cpp
 midi/dialog-creator/GOMidiConfigDispatcher.cpp
 midi/elements/GOMidiReceiver.cpp
 midi/elements/GOMidiShortcutReceiver.cpp
