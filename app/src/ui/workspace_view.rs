@@ -286,7 +286,13 @@ fn group_view(s: &State, gid: u32, cx: &mut Cx<State>, k: &'static Kit, layer: &
             }
         })
         .child(header)
-        .child(col().w_full().grow(1.0).min_h(0.0).child(body.grow(1.0).min_h(0.0)))
+        .child(
+            col()
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .child(body.grow(1.0).min_h(0.0)),
+        )
 }
 
 /// The tab groups, docked in their splits.

@@ -57,7 +57,11 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         let id = o["id"].as_i64().unwrap_or(-1);
         let configured = o["configured"].as_bool().unwrap_or(false);
         if shown > 0 {
-            list = list.child(el().w_full().pl(16.0).child(el().h(1.0).w_full().fill(k.c.border_weak)));
+            list = list.child(
+                el().w_full()
+                    .pl(16.0)
+                    .child(el().h(1.0).w_full().fill(k.c.border_weak)),
+            );
         }
         shown += 1;
         list = list.child(

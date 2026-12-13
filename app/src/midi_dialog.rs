@@ -785,7 +785,7 @@ pub fn view(s: &State, cx: &mut Cx<State>, layer: &mut Vec<El>) {
     KitDialog::new("midi-dialog", title)
         .open(true)
         .modal(true)
-            .body_padded(true)
+        .body_padded(true)
         .width(620.0)
         .fit()
         .description(subtitle)

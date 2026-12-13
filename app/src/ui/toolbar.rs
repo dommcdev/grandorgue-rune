@@ -557,7 +557,12 @@ pub fn view(s: &State, cx: &mut Cx<State>, layer: &mut Vec<El>) -> El {
         .child(organ_switcher(s, k, layer));
     // what fits: the volume and transpose always, then the rest as the window widens
     let width = cx.layout_size("toolbar").map_or(1400.0, |z| z[0]);
-    let mut controls = row().gap(0.0).center_y().child(volume(s, k)).child(divider(k)).child(transpose(s, k));
+    let mut controls = row()
+        .gap(0.0)
+        .center_y()
+        .child(volume(s, k))
+        .child(divider(k))
+        .child(transpose(s, k));
     if width >= 1100.0 {
         controls = controls.child(divider(k)).child(release(s, k, layer));
     }

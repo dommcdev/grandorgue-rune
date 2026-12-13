@@ -46,7 +46,11 @@ pub fn card(k: &Kit, title: &str, rows: Vec<El>) -> El {
     for (i, r) in rows.into_iter().enumerate() {
         body = body.child(r);
         if i + 1 < n {
-            body = body.child(el().w_full().pl(16.0).child(el().h(1.0).w_full().fill(k.c.border_weak)));
+            body = body.child(
+                el().w_full()
+                    .pl(16.0)
+                    .child(el().h(1.0).w_full().fill(k.c.border_weak)),
+            );
         }
     }
     let mut c = col().w_full().gap(8.0);

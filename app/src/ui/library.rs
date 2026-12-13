@@ -221,7 +221,11 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     for (i, o) in organs.into_iter().enumerate() {
         list = list.child(organ_row(s, k, o, o.index == 0, o.index + 1 >= n));
         if i + 1 < count {
-            list = list.child(el().w_full().pl(16.0).child(el().h(1.0).w_full().fill(k.c.border_weak)));
+            list = list.child(
+                el().w_full()
+                    .pl(16.0)
+                    .child(el().h(1.0).w_full().fill(k.c.border_weak)),
+            );
         }
     }
 
