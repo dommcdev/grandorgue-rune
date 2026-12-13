@@ -128,6 +128,7 @@ private:
   /** the uids returned by GetFreeUidInManual() */
   std::set<std::string> m_ReservedUids;
   std::vector<std::string> m_warnings;
+  std::vector<std::string> m_notes;
   unsigned m_NMissingFiles = 0;
 
   wxString m_OdfDir;
@@ -145,6 +146,7 @@ private:
    * the helpers and the final passes
    */
   void AddWarning(const std::string &message);
+  void AddNote(const std::string &message) { m_notes.push_back(message); }
   GOHauptwerkGoSection &Section(const std::string &uid) { return m_go[uid]; }
   GOHauptwerkGoSection &Organ() { return m_go["Organ"]; }
   bool AddChild(const std::string &parentUid, const std::string &childUid);
@@ -326,6 +328,13 @@ public:
 
   /** @return the problems found while converting */
   const std::vector<std::string> &GetWarnings() const { return m_warnings; }
+
+  /**
+   * @return the minor conversion remarks that do not need the attention of
+   *   the user (for example the pipes that can't be retuned, which are
+   *   usually not used by any stop)
+   */
+  const std::vector<std::string> &GetNotes() const { return m_notes; }
 
   /** @return the number of the referenced files that were not found */
   unsigned GetNMissingFiles() const { return m_NMissingFiles; }

@@ -258,6 +258,8 @@ bool GOTool::CmdLineHw2Go(wxCmdLineParser &parser) {
             nPipes++;
         }
       }
+      for (const std::string &note : converter.GetNotes())
+        wxLogMessage(_("Note: %s"), wxString::FromUTF8(note.c_str()));
       for (const std::string &warning : converter.GetWarnings())
         wxLogWarning(wxT("%s"), wxString::FromUTF8(warning.c_str()));
       isOk = writer.Save(outPath, false);

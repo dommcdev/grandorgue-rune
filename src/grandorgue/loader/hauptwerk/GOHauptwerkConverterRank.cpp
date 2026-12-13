@@ -785,9 +785,10 @@ std::string GOHauptwerkConverter::BuildRank(
               isDummy = false;
             }
           } else
-            AddWarning(
+            AddNote(
               rankUid + " " + pipeId + ": a pitch tuning of "
-              + std::to_string(pitchTuning) + " cents is not possible");
+              + std::to_string(pitchTuning)
+              + " cents is not possible, it is a dummy pipe");
         }
       }
       if (isDummy) {
