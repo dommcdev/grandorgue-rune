@@ -1,7 +1,7 @@
 /*
  * Copyright 2026 GrandOrgue contributors (see AUTHORS)
- * License GPL-2.0 or later
- * (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html).
+ * License GPL-3.0 or later (https://www.gnu.org/licenses/gpl-3.0.html), as
+ * a port of OdfEdit (https://github.com/GrandOrgue/OdfEdit).
  */
 
 /*

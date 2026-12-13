@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 GrandOrgue contributors (see AUTHORS)
-# License GPL-2.0 or later
-# (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html).
+# License GPL-3.0 or later (https://www.gnu.org/licenses/gpl-3.0.html), as a
+# port of OdfEdit (https://github.com/GrandOrgue/OdfEdit).
 """Generates GOHauptwerkAttributeTable.cpp.
 
 The table maps the one or two character element names of the compact
@@ -32,8 +32,10 @@ def main():
     out = []
     out.append("/*")
     out.append(" * Copyright 2026 GrandOrgue contributors (see AUTHORS)")
-    out.append(" * License GPL-2.0 or later")
-    out.append(" * (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html).")
+    out.append(
+        " * License GPL-3.0 or later (https://www.gnu.org/licenses/gpl-3.0.html), as"
+    )
+    out.append(" * a port of OdfEdit (https://github.com/GrandOrgue/OdfEdit).")
     out.append(" */")
     out.append("")
     out.append("/*")
