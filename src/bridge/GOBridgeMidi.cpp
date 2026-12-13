@@ -37,10 +37,6 @@
 #include "GOKeyConvert.h"
 #include "GOOrganController.h"
 
-static wxString from_utf8(const std::string &str) {
-  return wxString::FromUTF8(str.c_str());
-}
-
 static std::string to_utf8(const wxString &str) {
   return std::string(str.utf8_str());
 }

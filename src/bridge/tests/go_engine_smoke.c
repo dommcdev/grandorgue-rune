@@ -11,8 +11,8 @@
  *
  *   go_engine_smoke [organ file]
  *
- * Run it with HOME pointing to an empty directory so the user's
- * configuration is not touched. Exits 0 on success.
+ * It runs in a scratch HOME under /tmp, so the user's configuration is not
+ * touched. Exits 0 on success.
  */
 
 #include <stdio.h>
@@ -53,6 +53,18 @@ static int wait_for(GOEngine *engine, const char *needle, int seconds) {
 
 int main(int argc, char **argv) {
   int failures = 0;
+  char home[] = "/tmp/go-engine-smoke-XXXXXX";
+
+  // a scratch home, so the engine never writes into the user's configuration
+  if (!mkdtemp(home)) {
+    perror("mkdtemp");
+    return 1;
+  }
+  setenv("HOME", home, 1);
+  unsetenv("XDG_CONFIG_HOME");
+  unsetenv("XDG_DATA_HOME");
+  unsetenv("XDG_CACHE_HOME");
+
   GOEngine *engine = go_engine_create("{}", wake, NULL);
 
   if (!engine) {
@@ -146,6 +158,21 @@ int main(int argc, char **argv) {
 
   go_free(call(engine, "{\"cmd\":\"closeOrgan\"}"));
   go_engine_destroy(engine);
+
+  // the configuration must have been saved in the XDG location
+  char configPath[sizeof(home) + 32];
+
+  snprintf(configPath, sizeof(configPath), "%s/.config/GrandOrgueConfig", home);
+  if (access(configPath, F_OK) != 0) {
+    fprintf(stderr, "no configuration was saved at %s\n", configPath);
+    failures++;
+  }
+
+  char removeCommand[sizeof(home) + 16];
+
+  snprintf(removeCommand, sizeof(removeCommand), "rm -rf '%s'", home);
+  if (system(removeCommand) != 0)
+    fprintf(stderr, "could not remove %s\n", home);
   printf(failures ? "FAILED (%d)\n" : "OK\n", failures);
   return failures ? 1 : 0;
 }

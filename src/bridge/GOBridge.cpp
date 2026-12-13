@@ -135,10 +135,12 @@ bool GOBridge::Init() {
   const std::string configFile = m_options.value("config", std::string());
 
   m_IsGuiOnly = m_options.value("guiOnly", false);
+  // Before the configuration loads: it sets the XDG file layout, which puts
+  // the configuration in ~/.config/GrandOrgueConfig rather than ~
+  GOStdPath::InitLocaleDir();
   mo_config = std::make_unique<GOConfig>(
     instance.empty() ? std::string() : "-" + instance, configFile);
   mo_config->Load();
-  GOStdPath::InitLocaleDir();
 
   mo_SoundSystem = std::make_unique<GOSoundSystem>(*mo_config);
   mo_SoundSystem->SetCloseListener(this);

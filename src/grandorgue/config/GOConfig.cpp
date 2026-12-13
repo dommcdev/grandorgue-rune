@@ -908,6 +908,10 @@ void GOConfig::Flush() {
 
   m_DialogSizes.Save(cfg);
 
+  std::error_code dirError;
+
+  // the configuration directory (~/.config) may not exist yet
+  std::filesystem::create_directories(m_ConfigFilePath.parent_path(), dirError);
   if (::wxFileExists(tmp_name) && !::wxRemoveFile(tmp_name)) {
     wxLogError(_("Could not write to '%s'"), tmp_name.c_str());
     return;
