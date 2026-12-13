@@ -18,11 +18,13 @@ else ()
 endif ()
 
 BUILD_EXECUTABLE(GrandOrgueTool)
-target_link_libraries(GrandOrgueTool GrandOrgueCore)
+# golib contains the Hauptwerk organ definition converter used by --hw2go
+target_include_directories(GrandOrgueTool PUBLIC ${CMAKE_SOURCE_DIR}/src/grandorgue)
+target_link_libraries(GrandOrgueTool golib)
 if (INSTALL_DEPEND STREQUAL "ON")
   # fixup_bundle scans all executables in bin/; ensure GrandOrgue.exe is fully written first
   add_dependencies(GrandOrgueTool GrandOrgue)
-  CopyDependencies(GrandOrgueTool "${BININSTDIR}/GrandOrgueTool${CMAKE_EXECUTABLE_SUFFIX}" GrandOrgueCore)
+  CopyDependencies(GrandOrgueTool "${BININSTDIR}/GrandOrgueTool${CMAKE_EXECUTABLE_SUFFIX}" golib)
 endif()
 
 add_executable(GrandOrguePerfTest GOPerfTest.cpp)

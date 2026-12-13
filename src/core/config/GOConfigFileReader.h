@@ -1,6 +1,6 @@
 /*
  * Copyright 2006 Milan Digital Audio LLC
- * Copyright 2009-2023 GrandOrgue contributors (see AUTHORS)
+ * Copyright 2009-2026 GrandOrgue contributors (see AUTHORS)
  * License GPL-2.0 or later
  * (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html).
  */
@@ -28,6 +28,16 @@ public:
   bool Read(GOOpenedFile *file);
   bool Read(wxString filename);
   wxString GetHash();
+
+  /**
+   * Replaces the content with entries produced in memory instead of read from
+   * an .organ file (for example converted from a Hauptwerk organ definition)
+   * @param content the section -> key -> value entries
+   * @param hash the hash of the source file
+   */
+  void SetContent(
+    std::map<wxString, std::map<wxString, wxString>> &&content,
+    const wxString &hash);
 
   const std::map<wxString, std::map<wxString, wxString>> &GetContent();
   wxString getEntry(wxString group, wxString name);

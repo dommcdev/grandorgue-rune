@@ -105,6 +105,16 @@ loader/GOOrganReader.cpp
 loader/cache/GOCache.cpp
 loader/cache/GOCacheCleaner.cpp
 loader/cache/GOCacheWriter.cpp
+loader/hauptwerk/GOHauptwerkAttributeDict.cpp
+loader/hauptwerk/GOHauptwerkAttributeTable.cpp
+loader/hauptwerk/GOHauptwerkConverter.cpp
+loader/hauptwerk/GOHauptwerkConverterManual.cpp
+loader/hauptwerk/GOHauptwerkConverterRank.cpp
+loader/hauptwerk/GOHauptwerkConverterSwitch.cpp
+loader/hauptwerk/GOHauptwerkFiles.cpp
+loader/hauptwerk/GOHauptwerkGoSection.cpp
+loader/hauptwerk/GOHauptwerkObjects.cpp
+loader/hauptwerk/pugixml/pugixml.cpp
 midi/dialog-creator/GOMidiConfigDispatcher.cpp
 midi/elements/GOMidiReceiver.cpp
 midi/elements/GOMidiShortcutReceiver.cpp

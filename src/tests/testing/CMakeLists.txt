@@ -4,6 +4,9 @@ set(go_tests
     core/GOTestWave.cpp
     gui/GOTestGUIDisplayMetrics.cpp
     gui/GOTestGUILayoutEngine.cpp
+    loader/GOTestHauptwerkConverter.cpp
+    loader/GOTestHauptwerkLemmer.cpp
+    loader/GOTestHauptwerkLoading.cpp
     loader/GOTestOrganReader.cpp
     midi/GOTestMidiEvent.cpp
     midi/GOTestMidiPlayerContent.cpp

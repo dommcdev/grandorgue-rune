@@ -2,7 +2,7 @@
  * GrandOrgue - a free pipe organ simulator
  *
  * Copyright 2006 Milan Digital Audio LLC
- * Copyright 2009-2023 GrandOrgue contributors (see AUTHORS)
+ * Copyright 2009-2026 GrandOrgue contributors (see AUTHORS)
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License as
@@ -38,6 +38,13 @@ private:
   bool OnCmdLineParsed(wxCmdLineParser &parser);
 
   bool CmdLineCreate(wxCmdLineParser &parser);
+  /**
+   * Converts a Hauptwerk organ definition file (the first parameter) into a
+   * GrandOrgue .organ file (the second parameter), for debugging the
+   * converter used when loading a Hauptwerk organ
+   * @return true if the conversion succeeded
+   */
+  bool CmdLineHw2Go(wxCmdLineParser &parser);
 
   bool CreateOrganPackage(
     wxString organPackage,

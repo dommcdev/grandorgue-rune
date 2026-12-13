@@ -26,6 +26,8 @@
 #include "testing/core/GOTestWave.h"
 #include "testing/gui/GOTestGUIDisplayMetrics.h"
 #include "testing/gui/GOTestGUILayoutEngine.h"
+#include "testing/loader/GOTestHauptwerkConverter.h"
+#include "testing/loader/GOTestHauptwerkLemmer.h"
 #include "testing/loader/GOTestOrganReader.h"
 #include "testing/midi/GOTestMidiEvent.h"
 #include "testing/midi/GOTestMidiPlayerContent.h"
@@ -262,6 +264,8 @@ int main(int argc, char *argv[]) {
   GOTestGUIDisplayMetrics testGUIDisplayMetrics;
   GOTestGUILayoutEngine testGUILayoutEngine;
   GOTestOrganReader testOrganReader;
+  GOTestHauptwerkConverter testHauptwerkConverter;
+  GOTestHauptwerkLemmer testHauptwerkLemmer;
   GOTestOrganController testOrganController;
   GOTestDrawStop testDrawStop;
   GOTestEnclosure testEnclosure;
