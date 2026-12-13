@@ -1079,6 +1079,8 @@ version = "0.1.0"
 dependencies = [
  "rune",
  "rune-kit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
