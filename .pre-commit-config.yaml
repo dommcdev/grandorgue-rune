@@ -1,6 +1,6 @@
 fail_fast: false
 # vendored third-party sources are kept unmodified
-exclude: ^src/grandorgue/loader/hauptwerk/pugixml/
+exclude: ^(src/grandorgue/loader/hauptwerk/pugixml/|ext/)
 repos:
   - repo: https://github.com/pre-commit/mirrors-clang-format
     rev: v13.0.0

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The organ files GrandOrgue Rune opens. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-grandorgue-odf">
+    <sub-class-of type="text/plain"/>
+    <comment>GrandOrgue organ definition</comment>
+    <glob pattern="*.organ"/>
+    <icon name="net.dommcdev.grandorgue"/>
+  </mime-type>
+  <mime-type type="application/x-grandorgue-package">
+    <comment>GrandOrgue organ package</comment>
+    <glob pattern="*.orgue"/>
+    <icon name="net.dommcdev.grandorgue"/>
+  </mime-type>
+  <mime-type type="application/x-hauptwerk-organ">
+    <sub-class-of type="application/xml"/>
+    <comment>Hauptwerk organ definition</comment>
+    <glob pattern="*.Organ_Hauptwerk_xml"/>
+    <icon name="net.dommcdev.grandorgue"/>
+  </mime-type>
+</mime-info>

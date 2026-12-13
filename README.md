@@ -1,32 +1,71 @@
-[![Build status](https://github.com/GrandOrgue/grandorgue/actions/workflows/build.yml/badge.svg)](https://github.com/GrandOrgue/grandorgue/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/GrandOrgue/grandorgue)](https://github.com/GrandOrgue/grandorgue/releases)
-[![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
+[![Build](https://github.com/dommcdev/grandorgue-rune/actions/workflows/build.yml/badge.svg)](https://github.com/dommcdev/grandorgue-rune/actions/workflows/build.yml)
 
-# GrandOrgue
+# GrandOrgue Rune
 
-GrandOrgue is a sample based pipe organ simulator.
+[GrandOrgue](https://github.com/GrandOrgue/grandorgue), the sample-based pipe
+organ simulator, with a new interface drawn by
+[Rune](https://github.com/anomalyco/rune) in place of wxWidgets. The sound
+engine, organ formats, settings and organ library are GrandOrgue's own;
+GrandOrgue Rune reads the same configuration, so an existing library carries
+over.
 
-It currently supports Linux, Windows and macOS. Porting to other OS supported by RtMidi, RtAudio and wxWidgets should be possible with some build system adjustments.
+- **One window, docked tabs.** Organ panels, the settings, the organ library,
+  the stops, the MIDI objects and the log open as tabs that split side by side
+  or one above the other, as in an editor. Any tab can move out into a window
+  of its own and back.
+- **What you need while playing, always in view.** Volume with per-channel
+  level meters and clip lights, transpose, release length, temperament and the
+  combination memory sit in the toolbar; the status bar shows the audio
+  format and latency, MIDI activity and polyphony in use. **MIDI** and
+  **Audio** buttons go straight to those settings.
+- **Redesigned settings.** Sections with a search across all of them; changes
+  apply at once and the audio restarts when it needs to.
+- **Hauptwerk organs.** Unencrypted Hauptwerk organ definitions
+  (`.Organ_Hauptwerk_xml`) open directly, converted as they load (a C++ port of
+  [OdfEdit](https://github.com/GrandOrgue/OdfEdit)'s converter).
+- **Runs on any x86_64 Linux.** The AppImage carries the engine with
+  wxWidgets linked in, and loads JACK from the system at run time, so it works
+  with jackd or PipeWire, or without JACK at all.
 
-## Home page and resources
-GrandOrgue is hosted on Github. The repository can be found at [https://github.com/GrandOrgue/grandorgue](https://github.com/GrandOrgue/grandorgue).
+## Install
 
-GrandOrgue was earlier hosted on SourceForge [https://sourceforge.net/projects/ourorgan](https://sourceforge.net/projects/ourorgan) and a copy of the old source code before migration can be found in the svn branch [https://github.com/GrandOrgue/grandorgue/tree/svn](https://github.com/GrandOrgue/grandorgue/tree/svn).
+```sh
+curl -fsSL https://raw.githubusercontent.com/dommcdev/grandorgue-rune/main/install.sh | bash
+```
 
-Development of GrandOrgue is continuous, see [CHANGELOG.md](CHANGELOG.md) for full history of changes.
+This puts the AppImage at `~/.local/bin/grandorgue-rune` with a launcher,
+icon and file types. Run it again to update; `GRANDORGUE_VERSION=v0.2.0`
+installs a particular release, and `bash -s -- --uninstall` removes it (organs
+and settings stay). Or download `GrandOrgue_Rune-x86_64.AppImage` from the
+[releases](https://github.com/dommcdev/grandorgue-rune/releases) and run it.
 
-The discussion forum is available at [https://github.com/GrandOrgue/grandorgue/discussions](https://github.com/GrandOrgue/grandorgue/discussions).
+## Build from source
 
-For bug reports and feature requests post issues at [https://github.com/GrandOrgue/grandorgue/issues](https://github.com/GrandOrgue/grandorgue/issues).
+You need CMake, a C++20 compiler, a stable Rust, wxWidgets 3.2 (only its
+base library) and the engine's libraries: ALSA, FFTW, JACK headers, udev,
+WavPack, yaml-cpp, zlib and zstd. On Ubuntu,
+`build-scripts/for-linux/prepare-rune-ubuntu.sh` installs them.
 
-Contributors are welcome on Github. You may create pull requests at [https://github.com/GrandOrgue/grandorgue/pulls](https://github.com/GrandOrgue/grandorgue/pulls). But before creating a complex pull request it's usually better to first create an issue for discussing it.
+```sh
+git clone --recursive https://github.com/dommcdev/grandorgue-rune
+cd grandorgue-rune/app
+cargo run --release            # builds the engine with CMake first
+cargo run --release -- my.organ
+```
 
-## Installation
-See [INSTALL.md](INSTALL.md) for the downloading and installation prebuilt GrandOrgue packages.
+The engine always builds optimised, into `app/target/engine`. The engine's
+own tests: configure with `-DGO_BUILD_TESTING=ON` and run `bin/GOTestExe`.
+`build-scripts/for-linux/build-appimage.sh` makes the AppImage.
 
-## Building from sources
-See [BUILD.md](BUILD.md) for instructions on how to build GrandOrgue from the source code.
+Releases: `bun scripts/release.ts 0.2.0` tags and publishes one; the Release
+workflow attaches the AppImage.
 
-## External libraries
+## License
 
-![ASIO](https://user-images.githubusercontent.com/19529533/139595107-954ae23d-fa37-4346-ada6-3f69f203dcd2.jpg)
+GrandOrgue is GPL-2.0-or-later. The bundled zita-convolver and the Hauptwerk
+converter (`src/grandorgue/loader/hauptwerk`, ported from OdfEdit) are
+GPL-3.0-or-later, so the program as built is distributed under the GPL 3.0 or
+later. pugixml, stb_image and nlohmann/json are MIT.
+
+Upstream GrandOrgue: [repository](https://github.com/GrandOrgue/grandorgue),
+[discussions](https://github.com/GrandOrgue/grandorgue/discussions).

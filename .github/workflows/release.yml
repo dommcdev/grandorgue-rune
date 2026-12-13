@@ -1,0 +1,56 @@
+# Builds the AppImage and attaches it to each published release.
+# Make a release with `bun scripts/release.ts 0.2.0`.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and upload to (for example v0.2.0)
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  WX_VERSION: 3.2.12
+  WX_PREFIX: /home/runner/wxbase
+
+jobs:
+  appimage:
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          submodules: true
+
+      - name: Install build dependencies
+        run: build-scripts/for-linux/prepare-rune-ubuntu.sh
+
+      - name: Cache static wxBase
+        id: wxbase
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.WX_PREFIX }}
+          key: wxbase-${{ env.WX_VERSION }}-ubuntu-22.04
+
+      - name: Build static wxBase
+        if: steps.wxbase.outputs.cache-hit != 'true'
+        run: build-scripts/for-linux/build-wxbase-static.sh "$WX_PREFIX" "$WX_VERSION"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+
+      - name: Build the AppImage
+        run: build-scripts/for-linux/build-appimage.sh -DwxWidgets_CONFIG_EXECUTABLE="$WX_PREFIX/bin/wx-config"
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" build/appimage/GrandOrgue_Rune-x86_64.AppImage --clobber

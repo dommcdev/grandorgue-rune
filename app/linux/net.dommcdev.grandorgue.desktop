@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=GrandOrgue Rune
+GenericName=Virtual Pipe Organ
+Comment=Play sampled pipe organs
+Exec=grandorgue-rune %f
+Icon=net.dommcdev.grandorgue
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+Keywords=organ;pipe organ;sampler;midi;hauptwerk;
+MimeType=application/x-grandorgue-odf;application/x-grandorgue-package;application/x-hauptwerk-organ;
+StartupWMClass=net.dommcdev.grandorgue
