@@ -988,7 +988,10 @@ void GOHauptwerkConverter::BuildPanelElementButton(
           pImageSetInst, onImage, onIndex.value_or(2), layoutId);
         if (!onImage.bitmapFile && !onIndex)
           GetImageAttributes(pImageSetInst, onImage, offIndex, layoutId);
-        if (onImage.bitmapFile && image.bitmapFile) {
+        // GrandOrgue requires the same size for both images
+        if (
+          onImage.bitmapFile && image.bitmapFile
+          && IsSameImageSize(*onImage.bitmapFile, *image.bitmapFile)) {
           element.Set("ImageOn", *onImage.bitmapFile);
           if (onImage.maskFile)
             element.Set("MaskOn", *onImage.maskFile);

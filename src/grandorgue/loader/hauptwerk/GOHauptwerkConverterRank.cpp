@@ -938,14 +938,31 @@ std::vector<std::string> GOHauptwerkConverter::BuildEnclosures(
                   128, m_hw.GetLinked(pImageSet, "ImageSetElement").size());
                 int nBitmaps = 0;
                 bool isContiguous = true;
+                std::optional<std::string> prevBitmap;
+                std::optional<std::string> prevMask;
 
                 for (int imageIndex = 1;
                      imageIndex <= nElements && isContiguous;
                      imageIndex++) {
                   GetImageAttributes(
                     pImageSetInst, image, imageIndex, layoutId);
+                  if (
+                    image.bitmapFile && prevBitmap
+                    && !IsSameImageSize(
+                      *image.bitmapFile, element.Get("Bitmap001"))) {
+                    // GrandOrgue requires the same size for all the bitmaps:
+                    // use the previous one
+                    AddNote(
+                      elementUid + ": " + *image.bitmapFile
+                      + " has not the size of the first bitmap, the previous "
+                        "bitmap is used instead");
+                    image.bitmapFile = prevBitmap;
+                    image.maskFile = prevMask;
+                  }
                   if (image.bitmapFile) {
                     nBitmaps++;
+                    prevBitmap = image.bitmapFile;
+                    prevMask = image.maskFile;
                     element.Set(
                       "Bitmap" + zfill3(imageIndex), *image.bitmapFile);
                     if (image.maskFile)

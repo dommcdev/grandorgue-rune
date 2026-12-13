@@ -311,6 +311,53 @@ wxString GOHauptwerkConverter::GetAbsolutePath(
   return m_OdfDir + wxFileName::GetPathSeparator() + path;
 }
 
+std::optional<GOHauptwerkFiles::ImageSize> GOHauptwerkConverter::GetImageSize(
+  const std::string &goFileName) {
+  auto it = m_ImageSizes.find(goFileName);
+
+  if (it == m_ImageSizes.end())
+    it = m_ImageSizes
+           .emplace(
+             goFileName,
+             GOHauptwerkFiles::readImageSize(GetAbsolutePath(goFileName)))
+           .first;
+  return it->second;
+}
+
+bool GOHauptwerkConverter::IsSameImageSize(
+  const std::string &goFileName1, const std::string &goFileName2) {
+  const std::optional<GOHauptwerkFiles::ImageSize> size1
+    = GetImageSize(goFileName1);
+  const std::optional<GOHauptwerkFiles::ImageSize> size2
+    = GetImageSize(goFileName2);
+
+  // the unknown sizes can't be checked
+  return !size1 || !size2
+    || (size1->width == size2->width && size1->height == size2->height);
+}
+
+void GOHauptwerkConverter::EnsureSameOnOffImageSizes(
+  const std::string &elementUid,
+  const std::string &onKey,
+  const std::string &offKey,
+  const std::string &onMaskKey,
+  const std::string &offMaskKey,
+  GOHauptwerkGoSection &ioElement) {
+  // GrandOrgue requires the same sizes, Hauptwerk does not
+  if (
+    ioElement.Has(onKey) && ioElement.Has(offKey)
+    && !IsSameImageSize(ioElement.Get(onKey), ioElement.Get(offKey))) {
+    AddNote(
+      elementUid + ": " + ioElement.Get(onKey)
+      + " has not the size of the disengaged image, which is used instead");
+    ioElement.Set(onKey, ioElement.Get(offKey));
+    if (ioElement.Has(offMaskKey))
+      ioElement.Set(onMaskKey, ioElement.Get(offMaskKey));
+    else
+      ioElement.Erase(onMaskKey);
+  }
+}
+
 bool GOHauptwerkConverter::GetImageAttributes(
   GOHWObject *pObj,
   ImageAttributes &outAttrs,

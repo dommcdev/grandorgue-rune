@@ -499,6 +499,13 @@ void GOHauptwerkConverter::BuildManualKeyImageByKeyType(
       panelElement.Set("ImageOn_" + goKeyType, *image.bitmapFile);
     if (image.maskFile)
       panelElement.Set("MaskOn_" + goKeyType, *image.maskFile);
+    EnsureSameOnOffImageSizes(
+      "key " + goKeyType,
+      "ImageOn_" + goKeyType,
+      "ImageOff_" + goKeyType,
+      "MaskOn_" + goKeyType,
+      "MaskOff_" + goKeyType,
+      panelElement);
   }
 }
 
@@ -541,6 +548,13 @@ std::optional<int> GOHauptwerkConverter::BuildManualKeyImageBySwitch(
       panelElement.Set(keyPrefix + "ImageOn", *image.bitmapFile);
     if (image.maskFile)
       panelElement.Set(keyPrefix + "MaskOn", *image.maskFile);
+    EnsureSameOnOffImageSizes(
+      manualUid + " " + keyPrefix,
+      keyPrefix + "ImageOn",
+      keyPrefix + "ImageOff",
+      keyPrefix + "MaskOn",
+      keyPrefix + "MaskOff",
+      panelElement);
 
     const int keyImageX = image.leftX;
     std::optional<int> nextKeyImageX;

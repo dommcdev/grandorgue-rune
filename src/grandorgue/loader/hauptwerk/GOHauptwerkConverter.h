@@ -125,6 +125,9 @@ private:
   GOHauptwerkOdf m_hw;
   GOHauptwerkFiles m_files;
   std::map<std::string, GOHauptwerkGoSection> m_go;
+  /** the sizes of the image files by GO file name */
+  std::map<std::string, std::optional<GOHauptwerkFiles::ImageSize>>
+    m_ImageSizes;
   /** the uids returned by GetFreeUidInManual() */
   std::set<std::string> m_ReservedUids;
   std::vector<std::string> m_warnings;
@@ -159,6 +162,17 @@ private:
   std::optional<std::string> ConvertFileName(
     const std::string *pHwFileName, std::optional<int> packageId);
   wxString GetAbsolutePath(const std::string &goFileName) const;
+  std::optional<GOHauptwerkFiles::ImageSize> GetImageSize(
+    const std::string &goFileName);
+  bool IsSameImageSize(
+    const std::string &goFileName1, const std::string &goFileName2);
+  void EnsureSameOnOffImageSizes(
+    const std::string &elementUid,
+    const std::string &onKey,
+    const std::string &offKey,
+    const std::string &onMaskKey,
+    const std::string &offMaskKey,
+    GOHauptwerkGoSection &ioElement);
   bool GetImageAttributes(
     GOHWObject *pObj,
     ImageAttributes &outAttrs,
