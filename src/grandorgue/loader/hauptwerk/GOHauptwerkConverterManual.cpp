@@ -749,13 +749,16 @@ void GOHauptwerkConverter::BuildManualNoise(GOHWObject *pKeyboard) {
         stop.Set("GCState", "-1");
         AddChild(manualUid, stopUid);
 
+        // the rank of the first attack pipe and the ranks of the release pipes
+        bool isAttackRankMarked = false;
+
         for (GOHWObject *pPipe : mpAttackPipes)
-          if (pPipe) {
+          if (pPipe && !isAttackRankMarked) {
             GOHWObject *pRank = m_hw.GetObjectByRef("Rank", pPipe, "RankID");
 
             if (pRank)
               pRank->SetGoUid(stopUid);
-            break;
+            isAttackRankMarked = true;
           }
         for (GOHWObject *pPipe : mpReleasePipes)
           if (pPipe) {
