@@ -1,6 +1,6 @@
 /*
  * Copyright 2006 Milan Digital Audio LLC
- * Copyright 2009-2023 GrandOrgue contributors (see AUTHORS)
+ * Copyright 2009-2026 GrandOrgue contributors (see AUTHORS)
  * License GPL-2.0 or later
  * (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html).
  */
@@ -12,7 +12,9 @@
 
 #include "GOStdPath.h"
 #include "archive/GOArchiveCreator.h"
+#include "config/GOConfigFileWriter.h"
 #include "go_defs.h"
+#include "loader/hauptwerk/GOHauptwerkConverter.h"
 #include "settings/GOSettingDirectory.h"
 
 IMPLEMENT_APP_CONSOLE(GOTool)
@@ -28,6 +30,14 @@ const wxCmdLineEntryDesc GOTool::m_cmdLineDesc[] = {
    wxTRANSLATE("c"),
    wxTRANSLATE("create"),
    wxTRANSLATE("create an organ package"),
+   wxCMD_LINE_VAL_NONE,
+   wxCMD_LINE_PARAM_OPTIONAL},
+  {wxCMD_LINE_SWITCH,
+   NULL,
+   wxTRANSLATE("hw2go"),
+   wxTRANSLATE(
+     "convert a Hauptwerk organ definition file into a GrandOrgue "
+     "one: --hw2go <in.Organ_Hauptwerk_xml> <out.organ>"),
    wxCMD_LINE_VAL_NONE,
    wxCMD_LINE_PARAM_OPTIONAL},
   {wxCMD_LINE_OPTION,
@@ -138,6 +148,12 @@ const wxCmdLineEntryDesc GOTool::m_cmdLineDesc[] = {
    wxTRANSLATE("provide odf-file-name"),
    wxCMD_LINE_VAL_STRING,
    wxCMD_LINE_PARAM_OPTIONAL},
+  {wxCMD_LINE_PARAM,
+   NULL,
+   NULL,
+   wxTRANSLATE("files"),
+   wxCMD_LINE_VAL_STRING,
+   wxCMD_LINE_PARAM_OPTIONAL | wxCMD_LINE_PARAM_MULTIPLE},
   {wxCMD_LINE_NONE}};
 
 GOTool::GOTool() {}
@@ -160,6 +176,8 @@ void GOTool::OnInitCmdLine(wxCmdLineParser &parser) {
 bool GOTool::OnCmdLineParsed(wxCmdLineParser &parser) {
   if (parser.Found(wxT("c")))
     return CmdLineCreate(parser);
+  if (parser.Found(wxT("hw2go")))
+    return CmdLineHw2Go(parser);
 
   wxLogError(_("No function selected"));
   return false;
@@ -197,6 +215,72 @@ bool GOTool::CmdLineCreate(wxCmdLineParser &parser) {
     return false;
   }
   return true;
+}
+
+bool GOTool::CmdLineHw2Go(wxCmdLineParser &parser) {
+  bool isOk = parser.GetParamCount() == 2;
+
+  if (!isOk)
+    wxLogError(_("Usage: --hw2go <in.Organ_Hauptwerk_xml> <out.organ>"));
+  else {
+    const wxString inPath = parser.GetParam(0);
+    const wxString outPath = parser.GetParam(1);
+    GOHauptwerkConverter converter;
+
+    try {
+      std::string xml;
+      wxString hash;
+
+      GOHauptwerkConverter::readOdfFile(inPath, xml, hash);
+      converter.Convert(xml, inPath);
+    } catch (const wxString &error) {
+      wxLogError(wxT("%s"), error);
+      isOk = false;
+    }
+    if (isOk) {
+      const GOHauptwerkConverter::OdfContent content = converter.GetContent();
+      GOConfigFileWriter writer;
+      std::map<wxString, unsigned> nSectionsByType;
+      unsigned nPipes = 0;
+
+      for (const auto &section : content) {
+        wxString type = section.first;
+
+        while (!type.IsEmpty() && wxIsdigit(type.Last()))
+          type.RemoveLast();
+        nSectionsByType[type]++;
+        for (const auto &entry : section.second) {
+          writer.AddEntry(section.first, entry.first, entry.second);
+          // PipeNNN of the ranks and of the stops without ranks
+          if (
+            entry.first.length() == 7 && entry.first.StartsWith(wxT("Pipe"))
+            && entry.first.Mid(4).IsNumber())
+            nPipes++;
+        }
+      }
+      for (const std::string &warning : converter.GetWarnings())
+        wxLogWarning(wxT("%s"), wxString::FromUTF8(warning.c_str()));
+      isOk = writer.Save(outPath, false);
+      if (!isOk)
+        wxLogError(_("Failed to write '%s'"), outPath);
+      else {
+        wxString summary = wxString::Format(
+          _("%s written: %u sections, %u pipes, %u warnings, %u missing "
+            "files"),
+          outPath,
+          (unsigned)content.size(),
+          nPipes,
+          (unsigned)converter.GetWarnings().size(),
+          converter.GetNMissingFiles());
+
+        for (const auto &typeCount : nSectionsByType)
+          summary += wxString::Format(
+            wxT("\n  %s: %u"), typeCount.first, typeCount.second);
+        wxLogMessage(wxT("%s"), summary);
+      }
+    }
+  }
+  return isOk;
 }
 
 int GOTool::OnRun() { return 0; }
