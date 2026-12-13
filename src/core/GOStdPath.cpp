@@ -9,6 +9,7 @@
 
 #include <wx/filename.h>
 #include <wx/stdpaths.h>
+#include <wx/utils.h>
 
 wxString GOStdPath::GetBaseDir() {
   wxFileName fn(wxStandardPaths::Get().GetExecutablePath());
@@ -29,12 +30,19 @@ void GOStdPath::InitLocaleDir() {
 }
 
 wxString GOStdPath::GetResourceDir() {
+  wxString dir;
+
+  // A development build of the interface runs from its own target directory,
+  // away from the engine's build tree, so it says where the resources are.
+  if (!wxGetEnv(wxT("GO_RESOURCE_DIR"), &dir) || dir.IsEmpty()) {
 #ifdef __WXMAC__
-  return wxStandardPaths::Get().GetResourcesDir();
+    dir = wxStandardPaths::Get().GetResourcesDir();
 #else
-  return GetBaseDir() + wxFILE_SEP_PATH + wxT("share") + wxFILE_SEP_PATH
-    + wxT("GrandOrgue");
+    dir = GetBaseDir() + wxFILE_SEP_PATH + wxT("share") + wxFILE_SEP_PATH
+      + wxT("GrandOrgue");
 #endif
+  }
+  return dir;
 }
 
 wxString GOStdPath::GetConfigDir() {
