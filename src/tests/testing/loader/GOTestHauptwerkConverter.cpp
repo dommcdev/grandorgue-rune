@@ -46,7 +46,7 @@ struct OmittedDefault {
 const OmittedDefault OMITTED_DEFAULTS[] = {
   {"KeyAction", "MIDINoteNumOfFirstSourceKey", "36"},
   {"KeyAction", "NumberOfKeys", "61"},
-  {"Switch", "Clickable", "Y"},
+  {"Switch", "Clickable", "N"},
   {"Pipe_SoundEngine01_ReleaseSample", "ReleaseCrossfadeLengthMs", "45"},
   {"Sample", "Pitch_SpecificationMethodCode", "1"},
 };
@@ -688,7 +688,8 @@ void GOTestHauptwerkConverter::TestCompactFormatDefaults() {
     GOHWObject::getInt(pKeyAction, "NumberOfKeys", 0) == 61,
     "NumberOfKeys default");
   GOAssert(
-    GOHWObject::getStr(pSwitch, "Clickable") == "Y", "Clickable default");
+    GOHWObject::getStr(pSwitch, "Clickable") == "Y",
+    "The non default Clickable=Y should be kept");
   GOAssert(
     GOHWObject::getInt(pSample, "Pitch_SpecificationMethodCode", 0) == 1,
     "Pitch_SpecificationMethodCode default");

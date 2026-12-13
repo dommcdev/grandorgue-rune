@@ -29,7 +29,10 @@ namespace {
 
 /**
  * The values of the attributes omitted in a compact Hauptwerk ODF (Hauptwerk
- * writes only the values different from these defaults)
+ * writes only the values different from these defaults). Switch.Clickable is
+ * not here: its default is N (the visible switches of the compact AVO Lemmer
+ * set all have an explicit Clickable=Y, the invisible ones omit it), as the
+ * converter assumes for a missing value.
  */
 struct AttributeDefault {
   const char *type;
@@ -44,7 +47,6 @@ const AttributeDefault ATTRIBUTE_DEFAULTS[] = {
   {"KeyAction", "MIDINoteNumOfFirstSourceKey", "36"},
   {"KeyAction", "NumberOfKeys", "61"},
   {"KeyAction", "ConditionSwitchLinkIfEngaged", "Y"},
-  {"Switch", "Clickable", "Y"},
   {"SwitchLinkage", "ConditionSwitchLinkIfEngaged", "Y"},
   {"ContinuousControlLinkage", "ConditionSwitchLinkIfEngaged", "Y"},
   {"Pipe_SoundEngine01_ReleaseSample", "ReleaseCrossfadeLengthMs", "45"},
