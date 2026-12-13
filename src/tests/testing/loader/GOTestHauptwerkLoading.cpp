@@ -6,6 +6,7 @@
 
 #include "GOTestHauptwerkLoading.h"
 
+#include <cstdlib>
 #include <sstream>
 
 #include <wx/log.h>
@@ -90,7 +91,19 @@ void GOTestHauptwerkLoading::loadOrgan(
   SilentProgressMonitor monitor;
 
   outResult = Result();
-  config.Load();
+  {
+    // GOConfig::Load() creates the default GrandOrgue directories in the
+    // documents directory: keep them in the work directory
+    const char *home = std::getenv("HOME");
+    const std::string savedHome = home ? home : "";
+
+    setenv("HOME", workDir.ToStdString().c_str(), 1);
+    config.Load();
+    if (home)
+      setenv("HOME", savedHome.c_str(), 1);
+    else
+      unsetenv("HOME");
+  }
   config.OrganSettingsPath(workDir);
   config.OrganCachePath(workDir);
   {
