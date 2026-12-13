@@ -120,7 +120,8 @@ json receive_types(GOMidiReceiverType rt) {
 }
 
 /* Which fields a receive type uses, their limits and labels */
-json receive_type_info(const GOMidiReceiver &r, GOMidiReceiverMessageType type) {
+json receive_type_info(
+  const GOMidiReceiver &r, GOMidiReceiverMessageType type) {
   const bool isManual = r.GetType() == MIDI_RECV_MANUAL;
   std::string lowLabel = "Lower limit";
   std::string highLabel = "Upper limit";
@@ -257,7 +258,9 @@ json send_types(GOMidiSenderType st) {
 
   add(isManual || isButton, {{MIDI_S_NOTE, "9x Note"}});
   add(isManual, {{MIDI_S_NOTE_NO_VELOCITY, "9x Note without Velocity"}});
-  add(isButton, {{MIDI_S_NOTE_ON, "9x Note On"}, {MIDI_S_NOTE_OFF, "9x Note Off"}});
+  add(
+    isButton,
+    {{MIDI_S_NOTE_ON, "9x Note On"}, {MIDI_S_NOTE_OFF, "9x Note Off"}});
   add(isEnclosure || isButton, {{MIDI_S_CTRL, "Bx Controller"}});
   add(
     isButton,
@@ -606,8 +609,8 @@ json go_bridge_midi_command(
         isChanged |= pR->RenewFrom(
           receive_list_from(pR->GetType(), request["receiver"]["events"]));
       if (pS && request.contains("sender"))
-        isChanged
-          |= pS->RenewFrom(send_list_from(pS->GetType(), request["sender"]["events"]));
+        isChanged |= pS->RenewFrom(
+          send_list_from(pS->GetType(), request["sender"]["events"]));
       if (pD && request.contains("divisionSender"))
         isChanged |= pD->RenewFrom(
           send_list_from(pD->GetType(), request["divisionSender"]["events"]));
@@ -631,7 +634,8 @@ json go_bridge_midi_command(
       const unsigned index = request.value("index", 0u);
       auto oLearn = std::make_unique<GOMidiLearn>(
         *pR,
-        receive_list_from(pR->GetType(), request.value("events", json::array())),
+        receive_list_from(
+          pR->GetType(), request.value("events", json::array())),
         index,
         request.value("advanced", false),
         [&bridge, id](const wxString &instruction) {

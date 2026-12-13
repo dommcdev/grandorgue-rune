@@ -62,7 +62,8 @@ wxString GODC::groupWords(const wxString &text) {
 
   for (unsigned i = 0; i <= n; i++) {
     const bool isEnd = i == n;
-    const bool isSpace = !isEnd && (text[i] == wxT(' ') || text[i] == wxT('\n'));
+    const bool isSpace
+      = !isEnd && (text[i] == wxT(' ') || text[i] == wxT('\n'));
 
     if ((isSpace && work.Length() >= 2) || isEnd) {
       // trim a trailing no-break space left by a separator at the end

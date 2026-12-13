@@ -149,7 +149,6 @@
   DECLARE_IMAGE(ManualSharp##C##Up##D, "Manual" #A #D "Off_Sharp");            \
   DECLARE_IMAGE(ManualSharp##C##Down##D, "Manual" #A #D "On_Sharp");
 
-
 #define DECLARE_IMAGE(A, B) const unsigned char *GetImageData_##A(size_t &size);
 #define DECLARE_IMAGE_ROT(A, B)
 

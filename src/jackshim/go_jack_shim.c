@@ -48,7 +48,9 @@ static void *find_symbol(const char *name) {
 }
 
 /* Returns 1 when the system's libjack has been loaded. */
-int go_jack_shim_is_available(void) { return find_symbol("jack_client_open") != NULL; }
+int go_jack_shim_is_available(void) {
+  return find_symbol("jack_client_open") != NULL;
+}
 
 /* Resolves the real function once and caches it in a static pointer. */
 #define RESOLVE(type, name)                                                    \
@@ -78,7 +80,8 @@ int go_jack_shim_is_available(void) { return find_symbol("jack_client_open") != 
 
 jack_client_t *jack_client_open(
   const char *client_name, jack_options_t options, jack_status_t *status, ...) {
-  typedef jack_client_t *(*fn_t)(const char *, jack_options_t, jack_status_t *, ...);
+  typedef jack_client_t *(*fn_t)(
+    const char *, jack_options_t, jack_status_t *, ...);
   RESOLVE(fn_t, jack_client_open)
   jack_client_t *client = NULL;
 
@@ -160,7 +163,8 @@ FORWARD(
   -1,
   (jack_client_t * c, jack_port_t *p, const char *name),
   (c, p, name))
-FORWARD(int, jack_port_set_name, -1, (jack_port_t * p, const char *name), (p, name))
+FORWARD(
+  int, jack_port_set_name, -1, (jack_port_t * p, const char *name), (p, name))
 FORWARD(
   int, jack_port_unregister, -1, (jack_client_t * c, jack_port_t *p), (c, p))
 FORWARD(
@@ -245,9 +249,13 @@ void jack_ringbuffer_free(jack_ringbuffer_t *rb) {
   }
 }
 
-static size_t load(const size_t *p) { return __atomic_load_n(p, __ATOMIC_ACQUIRE); }
+static size_t load(const size_t *p) {
+  return __atomic_load_n(p, __ATOMIC_ACQUIRE);
+}
 
-static void store(size_t *p, size_t v) { __atomic_store_n(p, v, __ATOMIC_RELEASE); }
+static void store(size_t *p, size_t v) {
+  __atomic_store_n(p, v, __ATOMIC_RELEASE);
+}
 
 size_t jack_ringbuffer_read_space(const jack_ringbuffer_t *rb) {
   size_t w = load(&rb->write_ptr);
@@ -294,7 +302,8 @@ void jack_ringbuffer_read_advance(jack_ringbuffer_t *rb, size_t cnt) {
   store(&rb->read_ptr, (rb->read_ptr + cnt) & rb->size_mask);
 }
 
-size_t jack_ringbuffer_write(jack_ringbuffer_t *rb, const char *src, size_t cnt) {
+size_t jack_ringbuffer_write(
+  jack_ringbuffer_t *rb, const char *src, size_t cnt) {
   size_t avail = jack_ringbuffer_write_space(rb);
   size_t n = cnt < avail ? cnt : avail;
   size_t start = rb->write_ptr & rb->size_mask;

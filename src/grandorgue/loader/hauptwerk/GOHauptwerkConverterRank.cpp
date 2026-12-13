@@ -80,7 +80,7 @@ std::optional<GOHauptwerkGoSection> GOHauptwerkConverter::
       if (pAttackLayer) {
         GOHWObject *pReleaseLayer = pipeI < mpReleasePipes.size()
           ? m_hw.GetFirstLinked(
-              mpReleasePipes[pipeI], "Pipe_SoundEngine01_Layer")
+            mpReleasePipes[pipeI], "Pipe_SoundEngine01_Layer")
           : nullptr;
         const std::vector<GOHWObject *> mpAttackSamples
           = m_hw.GetLinked(pAttackLayer, "Pipe_SoundEngine01_AttackSample");
@@ -129,8 +129,8 @@ std::optional<GOHauptwerkGoSection> GOHauptwerkConverter::
                 = m_hw.GetFirstLinked(pReleaseSample, "Sample");
               const std::optional<std::string> file = pSample
                 ? ConvertFileName(
-                    GOHWObject::findAttr(pSample, "SampleFilename"),
-                    GOHWObject::getInt(pSample, "InstallationPackageID"))
+                  GOHWObject::findAttr(pSample, "SampleFilename"),
+                  GOHWObject::getInt(pSample, "InstallationPackageID"))
                 : std::nullopt;
 
               if (file)
@@ -215,7 +215,7 @@ std::string GOHauptwerkConverter::GetOrBuildStopRank(
   const std::vector<GOHWObject *> mpFirstLayers = mpPipes.empty()
     ? std::vector<GOHWObject *>()
     : m_hw.GetLinked(
-        mpPipes[0], "Pipe_SoundEngine01_Layer", GOHauptwerkOdf::TO_CHILD, "ID");
+      mpPipes[0], "Pipe_SoundEngine01_Layer", GOHauptwerkOdf::TO_CHILD, "ID");
   // the GO rank already built for the first layer of the first pipe
   std::string rankUid
     = mpFirstLayers.empty() ? std::string() : mpFirstLayers[0]->goUid;
@@ -490,8 +490,8 @@ void GOHauptwerkConverter::BuildRankPipeSamples(
             == 127);
     const std::optional<std::string> file = isUsable
       ? ConvertFileName(
-          GOHWObject::findAttr(pSample, "SampleFilename"),
-          GOHWObject::getInt(pSample, "InstallationPackageID"))
+        GOHWObject::findAttr(pSample, "SampleFilename"),
+        GOHWObject::getInt(pSample, "InstallationPackageID"))
       : std::nullopt;
 
     if (file) {
@@ -571,10 +571,7 @@ std::string GOHauptwerkConverter::BuildRank(
   const std::vector<GOHWObject *> mpFirstLayers = mpPipes1.empty()
     ? std::vector<GOHWObject *>()
     : m_hw.GetLinked(
-        mpPipes1[0],
-        "Pipe_SoundEngine01_Layer",
-        GOHauptwerkOdf::TO_CHILD,
-        "ID");
+      mpPipes1[0], "Pipe_SoundEngine01_Layer", GOHauptwerkOdf::TO_CHILD, "ID");
 
   if (!mpFirstLayers.empty()) {
     std::map<int, GOHWObject *> mpPipes1ByNote;
@@ -660,10 +657,10 @@ std::string GOHauptwerkConverter::BuildRank(
         const std::vector<GOHWObject *> mpAttacks2 = mpAttacks1.empty()
           ? std::vector<GOHWObject *>()
           : m_hw.GetLinked(
-              pLayer2,
-              "Pipe_SoundEngine01_AttackSample",
-              GOHauptwerkOdf::TO_CHILD,
-              "ID");
+            pLayer2,
+            "Pipe_SoundEngine01_AttackSample",
+            GOHauptwerkOdf::TO_CHILD,
+            "ID");
         const int pipeHarmonicNb = GOHWObject::getInt(
           pPipe1, "Pitch_Tempered_RankBasePitch64ftHarmonicNum", 0);
 
@@ -770,10 +767,10 @@ std::string GOHauptwerkConverter::BuildRank(
               const std::vector<GOHWObject *> mpReleases2 = mpReleases1.empty()
                 ? std::vector<GOHWObject *>()
                 : m_hw.GetLinked(
-                    pLayer2,
-                    "Pipe_SoundEngine01_ReleaseSample",
-                    GOHauptwerkOdf::TO_CHILD,
-                    "ID");
+                  pLayer2,
+                  "Pipe_SoundEngine01_ReleaseSample",
+                  GOHauptwerkOdf::TO_CHILD,
+                  "ID");
 
               if (!mpReleases1.empty()) {
                 BuildRankPipeSamples(

@@ -35,9 +35,8 @@ const wxCmdLineEntryDesc GOTool::m_cmdLineDesc[] = {
   {wxCMD_LINE_SWITCH,
    NULL,
    wxTRANSLATE("hw2go"),
-   wxTRANSLATE(
-     "convert a Hauptwerk organ definition file into a GrandOrgue "
-     "one: --hw2go <in.Organ_Hauptwerk_xml> <out.organ>"),
+   wxTRANSLATE("convert a Hauptwerk organ definition file into a GrandOrgue "
+               "one: --hw2go <in.Organ_Hauptwerk_xml> <out.organ>"),
    wxCMD_LINE_VAL_NONE,
    wxCMD_LINE_PARAM_OPTIONAL},
   {wxCMD_LINE_OPTION,

@@ -109,14 +109,16 @@ public:
   unsigned GetControlCount() const { return m_controls.size(); }
   GOGUIControl *GetControl(unsigned index) { return m_controls[index]; }
   /** Records that a right click asked to configure the MIDI of pObject */
-  void RequestMidiConfig(GOMidiObject *pObject) { p_MidiConfigRequest = pObject; }
-  /** @return the MIDI object a right click asked to configure, and forgets it */
+  void RequestMidiConfig(GOMidiObject *pObject) {
+    p_MidiConfigRequest = pObject;
+  }
+  /** @return the MIDI object a right click asked to configure, and forgets it
+   */
   GOMidiObject *TakeMidiConfigRequest();
 
   GOOrganController *GetOrganFile();
   const wxString &GetName();
   const wxString &GetGroupName();
-
 
   void AddEvent(GOGUIControl *control);
   void AddControl(GOGUIControl *control);

@@ -50,7 +50,8 @@ private:
   const GOImage *AddImage(
     const wxString &filename, const wxString &maskname, GOImage &&image);
   /** Decodes encoded image bytes. Returns false if the format is unknown. */
-  static bool decode(const unsigned char *pData, size_t size, GOImage &outImage);
+  static bool decode(
+    const unsigned char *pData, size_t size, GOImage &outImage);
   static GOImage rotateClockwise(const GOImage &image);
   bool LoadImageFromFile(const wxString &filename, GOImage &outImage);
 

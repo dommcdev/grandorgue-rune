@@ -564,8 +564,8 @@ std::optional<int> GOHauptwerkConverter::BuildManualKeyImageBySwitch(
     if (pNextImageSetInst) {
       ImageAttributes nextImage;
 
-      if (
-        GetImageAttributes(pNextImageSetInst, nextImage, keyUpIndex, layoutId))
+      if (GetImageAttributes(
+            pNextImageSetInst, nextImage, keyUpIndex, layoutId))
         nextKeyImageX = nextImage.leftX;
     }
 

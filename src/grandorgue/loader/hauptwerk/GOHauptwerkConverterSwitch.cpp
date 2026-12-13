@@ -155,8 +155,8 @@ void GOHauptwerkConverter::CollectControllingContinuousControls(
     ioMpBranches.resize(branchNb + 1);
   if (pContCtrl && !ioMpVisited.count(pContCtrl)) {
     ioMpVisited.insert(pContCtrl);
-    if (
-      m_hw.GetObjectByRef("ImageSetInstance", pContCtrl, "ImageSetInstanceID"))
+    if (m_hw.GetObjectByRef(
+          "ImageSetInstance", pContCtrl, "ImageSetInstanceID"))
       // it has a graphical interface
       ioMpBranches[branchNb].push_back(pContCtrl);
     for (GOHWObject *pLinkage : m_hw.GetLinked(

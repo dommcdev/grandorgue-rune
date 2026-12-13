@@ -18,11 +18,11 @@
 #include <wx/thread.h>
 
 #include "archive/GOArchiveManager.h"
+#include "combinations/model/GOCombinationElement.h"
 #include "config/GOConfig.h"
 #include "files/GOStdFileName.h"
 #include "gui/GOGuiOrgan.h"
 #include "gui/panels/GOGUIPanel.h"
-#include "combinations/model/GOCombinationElement.h"
 #include "loader/cache/GOCacheCleaner.h"
 #include "midi/GOMidiSystem.h"
 #include "midi/events/GOMidiEvent.h"
@@ -55,7 +55,10 @@ protected:
       : level <= wxLOG_Info                         ? wxT("info")
                                                     : wxT("debug");
 
-    fprintf(stderr, "[engine %s] %s\n", (const char *)levelName.utf8_str(),
+    fprintf(
+      stderr,
+      "[engine %s] %s\n",
+      (const char *)levelName.utf8_str(),
       (const char *)msg.utf8_str());
     if (level <= wxLOG_Info)
       r_bridge.Log(levelName, msg);
@@ -159,7 +162,8 @@ bool GOBridge::Init() {
   if (!isSoundOk)
     m_StartupReasons.push_back(
       {{"page", "audio"}, {"message", to_utf8(m_SoundError)}});
-  else if (!mo_MidiSystem->HasActiveDevice() && mo_config->IsToCheckMidiOnStart())
+  else if (
+    !mo_MidiSystem->HasActiveDevice() && mo_config->IsToCheckMidiOnStart())
     m_StartupReasons.push_back(
       {{"page", "midi"},
        {"message", to_utf8(_("No active MIDI input devices"))}});
@@ -618,7 +622,8 @@ void GOBridge::OnMidiEvent(const GOMidiEvent &event) {
     mo_MidiLearn->OnMidiEvent(event);
   if (event.IsAllowedToReload())
     for (GOOrgan *pOrgan : mo_config->GetOrganList()) {
-      GORegisteredOrgan *pRegistered = dynamic_cast<GORegisteredOrgan *>(pOrgan);
+      GORegisteredOrgan *pRegistered
+        = dynamic_cast<GORegisteredOrgan *>(pOrgan);
 
       if (
         pRegistered && pRegistered->Match(event)

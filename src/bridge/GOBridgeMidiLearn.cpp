@@ -115,8 +115,7 @@ void GOMidiLearn::OnMidiEvent(const GOMidiEvent &event) {
   }
 }
 
-bool GOMidiLearn::SimilarEvent(
-  const GOMidiEvent &e1, const GOMidiEvent &e2) {
+bool GOMidiLearn::SimilarEvent(const GOMidiEvent &e1, const GOMidiEvent &e2) {
   if (e1.GetDevice() != e2.GetDevice())
     return false;
   if (e1.GetMidiType() != e2.GetMidiType())

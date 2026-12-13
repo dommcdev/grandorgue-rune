@@ -7,9 +7,9 @@
 
 #include "GOOrganReader.h"
 
+#include "GOEvent.h"
 #include <wx/filename.h>
 #include <wx/log.h>
-#include "GOEvent.h"
 
 #include "archive/GOArchive.h"
 #include "config/GOConfig.h"
@@ -134,9 +134,8 @@ GOOrganReader::GOOrganReader(
           m_LoadedOrganInfo.isCustomized = true;
         }
       } else {
-        if (
-          fileStore.FindArchiveContaining(organ.GetODFPath())
-            ->containsFile(bundledSettingsPath)) {
+        if (fileStore.FindArchiveContaining(organ.GetODFPath())
+              ->containsFile(bundledSettingsPath)) {
           effectiveSettingsPath = bundledSettingsPath;
           m_LoadedOrganInfo.isCustomized = true;
           canReadSettingsDirectly = false;

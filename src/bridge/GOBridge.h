@@ -8,10 +8,10 @@
 #define GOBRIDGE_H
 
 #include <atomic>
-#include <future>
 #include <condition_variable>
 #include <cstdint>
 #include <functional>
+#include <future>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -22,10 +22,10 @@
 #include <nlohmann/json.hpp>
 #include <wx/string.h>
 
+#include "control/GOControlChangedHandler.h"
 #include "loader/GOProgressMonitor.h"
 #include "midi/GOMidiListener.h"
 #include "midi/events/GOMidiCallback.h"
-#include "control/GOControlChangedHandler.h"
 #include "modification/GOModificationListener.h"
 #include "sound/interfaces/GOSoundCloseListener.h"
 
@@ -178,7 +178,8 @@ public:
   void Answer(uint32_t questionId, int answer);
   void Cancel() { m_IsCancelled = true; }
   size_t Meters(float *out, size_t capacity, uint32_t *outResetGeneration);
-  std::vector<uint8_t> Image(uint32_t id, uint32_t &outWidth, uint32_t &outHeight);
+  std::vector<uint8_t> Image(
+    uint32_t id, uint32_t &outWidth, uint32_t &outHeight);
 
   /* for the command handlers, on the engine thread */
 

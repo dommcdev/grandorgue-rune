@@ -27,7 +27,8 @@ public:
    *   with wxOK
    */
   virtual void ShowMessage(
-    long style, const wxString &title, const wxString &text) = 0;
+    long style, const wxString &title, const wxString &text)
+    = 0;
 
   /**
    * Offers to rename a finished recording. The interface later calls

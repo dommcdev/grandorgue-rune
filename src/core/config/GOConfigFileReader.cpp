@@ -23,8 +23,8 @@ GOConfigFileReader::~GOConfigFileReader() {}
 
 wxString GOConfigFileReader::GetHash() { return m_Hash; }
 
-const std::map<wxString, std::map<wxString, wxString>> &GOConfigFileReader::
-  GetContent() {
+const std::map<wxString, std::map<wxString, wxString>>
+  &GOConfigFileReader::GetContent() {
   return m_Entries;
 }
 

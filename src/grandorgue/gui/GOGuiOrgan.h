@@ -18,8 +18,8 @@
 #include "gui/panels/GOGUIMouseState.h"
 #include "gui/panels/GOGUIPanelCreator.h"
 #include "gui/size/GOSizeKeeper.h"
-#include "midi/events/GOMidiCallback.h"
 #include "midi/GOMidiListener.h"
+#include "midi/events/GOMidiCallback.h"
 #include "threading/GOMutex.h"
 
 #include "GOGuiImageCache.h"

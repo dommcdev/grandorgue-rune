@@ -65,7 +65,8 @@ char *go_call(GOEngine *engine, const char *requestJson) {
     answer = {{"error", request["parseError"]}};
   else
     answer = engine->bridge.Call(request);
-  return dup_string(answer.dump(-1, ' ', false, json::error_handler_t::replace));
+  return dup_string(
+    answer.dump(-1, ' ', false, json::error_handler_t::replace));
 }
 
 void go_post(GOEngine *engine, const char *requestJson) {

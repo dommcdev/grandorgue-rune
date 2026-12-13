@@ -1687,8 +1687,7 @@ void GOSetter::UpdateTranspose() {
 }
 
 void GOSetter::SetTranspose(int value) {
-  const bool isChanged
-    = m_OrganController->GetSettings().Transpose() != value;
+  const bool isChanged = m_OrganController->GetSettings().Transpose() != value;
 
   m_OrganController->GetSettings().Transpose(value);
   if (isChanged) {

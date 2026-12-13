@@ -31,7 +31,8 @@ public:
   /** Called with an instruction to show, or with an empty one when done */
   using InstructionFunction = std::function<void(const wxString &)>;
   /** Called once with the patterns after detection */
-  using DoneFunction = std::function<void(const GOMidiReceiverEventPatternList &)>;
+  using DoneFunction
+    = std::function<void(const GOMidiReceiverEventPatternList &)>;
 
 private:
   /** For the type-dependent value limits */

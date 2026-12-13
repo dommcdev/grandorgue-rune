@@ -504,7 +504,9 @@ json GOBridge::Dispatch(const json &request) {
        return OK;
      }},
     {"midiActivity",
-     [&](const json &) { return json{{"count", (unsigned)m_MidiEventCount}}; }},
+     [&](const json &) {
+       return json{{"count", (unsigned)m_MidiEventCount}};
+     }},
 
     /* --- the panels --- */
     {"panel",

@@ -53,8 +53,8 @@ namespace {
 
 /* When a changed setting takes effect */
 enum class Effect {
-  NOW, // read when used
-  SOUND, // when the audio (and the organ's sound engine) restarts
+  NOW,    // read when used
+  SOUND,  // when the audio (and the organ's sound engine) restarts
   RELOAD, // when the organ is reloaded
 };
 
@@ -65,7 +65,8 @@ struct Entry {
   std::function<void(GOConfig &, const json &)> set;
 };
 
-template <typename S> Entry number(const char *key, Effect effect, S GOConfig::*pm) {
+template <typename S>
+Entry number(const char *key, Effect effect, S GOConfig::*pm) {
   return {
     key,
     effect,
@@ -75,7 +76,8 @@ template <typename S> Entry number(const char *key, Effect effect, S GOConfig::*
     }};
 }
 
-template <typename S> Entry string(const char *key, Effect effect, S GOConfig::*pm) {
+template <typename S>
+Entry string(const char *key, Effect effect, S GOConfig::*pm) {
   return {
     key,
     effect,
@@ -86,7 +88,8 @@ template <typename S> Entry string(const char *key, Effect effect, S GOConfig::*
 }
 
 static const char *const LOAD_TYPES[] = {"none", "last", "first"};
-static const char *const MAPPINGS[] = {"pedalFirst", "pedalLast", "inputNumber"};
+static const char *const MAPPINGS[]
+  = {"pedalFirst", "pedalLast", "inputNumber"};
 
 template <typename T, size_t N>
 Entry enumeration(
@@ -136,7 +139,8 @@ const std::vector<Entry> &entries() {
     number("recordDownmix", Effect::SOUND, &GOConfig::RecordDownmix),
     /* sample loading */
     number("loadConcurrency", Effect::RELOAD, &GOConfig::LoadConcurrency),
-    number("losslessCompression", Effect::RELOAD, &GOConfig::LosslessCompression),
+    number(
+      "losslessCompression", Effect::RELOAD, &GOConfig::LosslessCompression),
     number("loadChannels", Effect::RELOAD, &GOConfig::LoadChannels),
     number("bitsPerSample", Effect::RELOAD, &GOConfig::BitsPerSample),
     number("loopLoad", Effect::RELOAD, &GOConfig::LoopLoad),
@@ -160,7 +164,8 @@ const std::vector<Entry> &entries() {
     number("metronomeBpm", Effect::RELOAD, &GOConfig::MetronomeBPM),
     number("metronomeMeasure", Effect::RELOAD, &GOConfig::MetronomeMeasure),
     number("metronomeSound", Effect::RELOAD, &GOConfig::m_MetromomeSound),
-    string("metronomeFirstBeat", Effect::RELOAD, &GOConfig::m_MetronomeFirstBeat),
+    string(
+      "metronomeFirstBeat", Effect::RELOAD, &GOConfig::m_MetronomeFirstBeat),
     string("metronomeBeat", Effect::RELOAD, &GOConfig::m_MetronomeBeat),
     /* MIDI */
     number("midiAutoAdd", Effect::NOW, &GOConfig::IsToAutoAddMidi),
@@ -260,7 +265,8 @@ json audio_json(GOConfig &config) {
     {"groups", groups},
     {"devices", devices},
     {"ports",
-     ports_json(GOSoundPortFactory::getInstance(), config.GetSoundPortsConfig())},
+     ports_json(
+       GOSoundPortFactory::getInstance(), config.GetSoundPortsConfig())},
   };
 }
 
@@ -280,7 +286,8 @@ GOAudioDeviceConfig audio_device_from_json(const json &device) {
     for (const json &output : channels[channelI]) {
       const wxString group = from_utf8(output.value("group", std::string()));
 
-      result.SetOutputVolume(channelI, group, true, output.value("left", -121.0f));
+      result.SetOutputVolume(
+        channelI, group, true, output.value("left", -121.0f));
       result.SetOutputVolume(
         channelI, group, false, output.value("right", -121.0f));
     }
@@ -489,8 +496,8 @@ json go_bridge_settings_command(
     } else {
       const json info = request.value("info", json::object());
 
-      device.SetLogicalName(
-        from_utf8(info.value("logicalName", request.value("device", std::string()))));
+      device.SetLogicalName(from_utf8(
+        info.value("logicalName", request.value("device", std::string()))));
       device.SetRegEx(from_utf8(info.value("regex", std::string())));
       device.SetPortName(from_utf8(info.value("port", std::string())));
       device.SetApiName(from_utf8(info.value("api", std::string())));
@@ -506,7 +513,8 @@ json go_bridge_settings_command(
 
     midi.UpdateDevices(ports);
     answer = {
-      {"inputs", midi_devices_json(midi.GetInDevices(), config.m_MidiIn, ports, true)},
+      {"inputs",
+       midi_devices_json(midi.GetInDevices(), config.m_MidiIn, ports, true)},
       {"outputs",
        midi_devices_json(midi.GetOutDevices(), config.m_MidiOut, ports, false)},
       {"ports", ports_json(GOMidiPortFactory::getInstance(), ports)},
@@ -514,7 +522,8 @@ json go_bridge_settings_command(
   } else if (cmd == "setMidiDevice") {
     const bool isInput = request.value("input", true);
     GOMidiDeviceConfigList &list = isInput ? config.m_MidiIn : config.m_MidiOut;
-    const wxString physical = from_utf8(request.value("physical", std::string()));
+    const wxString physical
+      = from_utf8(request.value("physical", std::string()));
     const wxString port = from_utf8(request.value("port", std::string()));
     const wxString api = from_utf8(request.value("api", std::string()));
     GOMidiDeviceConfig *pConf = list.FindByPhysicalName(physical, port, api);
@@ -553,7 +562,8 @@ json go_bridge_settings_command(
     list.RemoveByLogicalNameOutOf(logical, GOMidiDeviceConfig::RefVector());
     restart_sound(bridge);
   } else if (cmd == "setMidiPorts") {
-    config.SetMidiPortsConfig(ports_from_json(request.value("ports", json::array())));
+    config.SetMidiPortsConfig(
+      ports_from_json(request.value("ports", json::array())));
     restart_sound(bridge);
   } else
     found = false;

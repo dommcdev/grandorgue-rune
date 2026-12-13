@@ -28,7 +28,8 @@ static void wake(void *userData) { (void)userData; }
 static char *call(GOEngine *engine, const char *request) {
   char *answer = go_call(engine, request);
 
-  printf("> %s\n< %.300s%s\n", request, answer, strlen(answer) > 300 ? "..." : "");
+  printf(
+    "> %s\n< %.300s%s\n", request, answer, strlen(answer) > 300 ? "..." : "");
   return answer;
 }
 
@@ -71,7 +72,11 @@ int main(int argc, char **argv) {
   char request[4096];
 
   if (argc > 1)
-    snprintf(request, sizeof(request), "{\"cmd\":\"openFile\",\"path\":\"%s\"}", argv[1]);
+    snprintf(
+      request,
+      sizeof(request),
+      "{\"cmd\":\"openFile\",\"path\":\"%s\"}",
+      argv[1]);
   else
     snprintf(request, sizeof(request), "{\"cmd\":\"loadOrgan\",\"index\":0}");
   go_post(engine, request);
@@ -126,10 +131,12 @@ int main(int argc, char **argv) {
     snprintf(
       request,
       sizeof(request),
-      "{\"cmd\":\"panelMouse\",\"panel\":0,\"x\":80,\"y\":%d,\"action\":\"down\"}",
+      "{\"cmd\":\"panelMouse\",\"panel\":0,\"x\":80,\"y\":%d,\"action\":"
+      "\"down\"}",
       y);
     go_free(go_call(engine, request));
-    go_free(go_call(engine, "{\"cmd\":\"panelMouse\",\"panel\":0,\"action\":\"up\"}"));
+    go_free(go_call(
+      engine, "{\"cmd\":\"panelMouse\",\"panel\":0,\"action\":\"up\"}"));
     changed = wait_for(engine, "\"type\":\"panel\"", 1);
   }
   if (!changed) {

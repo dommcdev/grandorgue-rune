@@ -345,5 +345,6 @@ void GOGUILabel::Draw(GODC &dc) {
 
 bool GOGUILabel::HandleMousePress(
   int x, int y, bool right, GOGUIMouseState &state) {
-  return go_rect_contains(m_BoundingRect, x, y) && m_Label && HandleMidiConfig(right);
+  return go_rect_contains(m_BoundingRect, x, y) && m_Label
+    && HandleMidiConfig(right);
 }
