@@ -7,7 +7,7 @@
 
 #include "GOArchiveReader.h"
 
-#include <wx/font.h>
+#include <wx/fontenc.h>
 #include <wx/intl.h>
 #include <wx/log.h>
 #include <zlib.h>
