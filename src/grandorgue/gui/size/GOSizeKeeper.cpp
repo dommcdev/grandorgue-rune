@@ -7,9 +7,6 @@
 
 #include "GOSizeKeeper.h"
 
-#include <wx/display.h>
-#include <wx/toplevel.h>
-
 #include "config/GOConfigReader.h"
 #include "config/GOConfigWriter.h"
 
@@ -103,65 +100,4 @@ void GOSizeKeeper::Save(GOConfigWriter &cfg) {
       e.second);
   }
   cfg.WriteInteger(m_group, WX_ADDITIONAL_SIZE_COUNT, additionalSizeCount);
-}
-
-// gets the current size info of the window
-void GOSizeKeeper::CaptureSizeInfo(const wxTopLevelWindow &win) {
-  m_rect = win.GetRect();
-  m_IsMaximized = win.IsMaximized();
-
-  // calculate the best display num
-  m_DisplayNum = wxDisplay::GetFromWindow(&win);
-  if (m_DisplayNum == wxNOT_FOUND)
-    // actually wxNOT_FOUND == -1, but we don't want to depend on it
-    m_DisplayNum = -1;
-  else if (!m_IsMaximized) {
-    // check that the window fits the display
-    // we do not check it for maximized window because their decoration may be
-    // outside the display
-    const wxDisplay display(m_DisplayNum);
-    const wxRect clientArea = display.GetClientArea();
-
-    if (!clientArea.Contains(m_rect))
-      // do not store the dispplay num if the window does not fit it
-      m_DisplayNum = -1;
-  }
-}
-
-// make the windows position and size as the stored size info
-void GOSizeKeeper::ApplySizeInfo(wxTopLevelWindow &win) {
-  // m_rect contains the position and size of the window as saved by the user
-  // previously, or otherwise its default values
-
-  // If both width and height are set, set position and size of the window
-  // E.g. in case of corrupted preferences, this might not be the case
-  if (!m_rect.IsEmpty())
-    win.SetSize(m_rect);
-
-  // However, even if this worked, we cannot be sure that the window is now
-  // fully within the client area of an existing display.
-  // For example, the user may have disconnected the display, or lowered its
-  // resolution. So, we need to get the client area of the desired display, or
-  // if it does not exist anymore, the client area of the default display
-  int nr = m_DisplayNum >= 0 && m_DisplayNum < (int)wxDisplay::GetCount()
-    ? m_DisplayNum
-    : wxDisplay::GetFromWindow(&win);
-
-  // Check if the window is visible. If not, center it at the first display
-  if (nr == wxNOT_FOUND) {
-    wxRect max = wxDisplay((unsigned)0).GetClientArea();
-    // If our current window is within this area, all is fine
-    wxRect current = win.GetRect();
-
-    if (!max.Contains(current)) {
-      // Otherwise, check and correct width and height,
-      // and place the frame at the center of the Client Area of the display
-      if (current.GetWidth() > max.GetWidth())
-        current.SetWidth(max.GetWidth());
-      if (current.GetHeight() > max.GetHeight())
-        current.SetHeight(max.GetHeight());
-      win.SetSize(current.CenterIn(max, wxBOTH));
-    }
-  }
-  win.Maximize(m_IsMaximized);
 }

@@ -10,7 +10,7 @@
 
 #include <optional>
 
-#include <wx/colour.h>
+#include "GOLogicalColour.h"
 
 #include "primitives/GOFont.h"
 
@@ -28,7 +28,7 @@ private:
   GOBitmap *m_PBackgroundBitmap; // if nullptr then the label is transparent
   GOFont m_Font;
   wxString m_Text;
-  wxColour m_TextColor;
+  GOLogicalColour m_TextColor;
   wxRect m_TextRect;
   unsigned m_TextWidth;
   /** The grid in which the label is placed; empty if it is placed in pixels */
@@ -57,8 +57,8 @@ public:
   void SetFontSize(unsigned fontSize) { m_Font.SetPoints(fontSize); }
   const wxString &GetFontName() const { return m_Font.GetName(); }
   void SetFontName(const wxString &fontName) { m_Font.SetName(fontName); }
-  const wxColour &GetFontColour() { return m_TextColor; }
-  void SetFontColour(const wxColour &colour) { m_TextColor = colour; }
+  const GOLogicalColour &GetFontColour() { return m_TextColor; }
+  void SetFontColour(const GOLogicalColour &colour) { m_TextColor = colour; }
 
   /**
    * Initialises a label that is not defined in the ODF.

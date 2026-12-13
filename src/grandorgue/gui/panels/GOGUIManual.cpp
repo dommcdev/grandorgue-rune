@@ -473,17 +473,17 @@ void GOGUIManual::Draw(GODC &dc) {
 
 bool GOGUIManual::HandleMousePress(
   int x, int y, bool right, GOGUIMouseState &state) {
-  if (!m_BoundingRect.Contains(x, y))
+  if (!go_rect_contains(m_BoundingRect, x, y))
     return false;
 
   if (HandleMidiConfig(right))
     return true;
   else {
     for (unsigned i = 0; i < m_Keys.size(); i++) {
-      if (m_Keys[i].MouseRect.Contains(x, y)) {
+      if (go_rect_contains(m_Keys[i].MouseRect, x, y)) {
         if (
           i + 1 < m_Keys.size() && m_Keys[i + 1].IsSharp
-          && m_Keys[i + 1].MouseRect.Contains(x, y))
+          && go_rect_contains(m_Keys[i + 1].MouseRect, x, y))
           continue;
         if (state.GetControl() == this && state.GetIndex() == i)
           return true;

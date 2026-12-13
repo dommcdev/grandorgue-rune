@@ -27,8 +27,8 @@ int main(int ac, const char *ag[]) {
     return 1;
   }
 
-  fprintf(out, "#include <wx/image.h>\n");
-  fprintf(out, "#include <wx/mstream.h>\n");
+  // The image stays encoded: GOGuiImageCache decodes it on first use.
+  fprintf(out, "#include <cstddef>\n");
   fprintf(out, "static const unsigned char image_%s[] = {\n", ag[3]);
 
   while (fread(&c, 1, 1, in) == 1) {
@@ -39,16 +39,15 @@ int main(int ac, const char *ag[]) {
   }
   fprintf(out, "\n};\n\n");
 
-  fprintf(out, "wxImage GetImage_%s()\n", ag[3]);
-  fprintf(out, "{\n");
   fprintf(
     out,
-    "\tstatic wxMemoryInputStream is(image_%s, sizeof(image_%s));\n",
+    "const unsigned char *GetImageData_%s(size_t &size) {\n"
+    "  size = sizeof(image_%s);\n"
+    "  return image_%s;\n"
+    "}\n",
+    ag[3],
     ag[3],
     ag[3]);
-  fprintf(out, "\tstatic wxImage image(is, wxBITMAP_TYPE_ANY, -1);\n");
-  fprintf(out, "\treturn image;\n");
-  fprintf(out, "}\n");
 
   if (!feof(in) || ferror(in) || ferror(out)) {
     printf("Processing error\n");

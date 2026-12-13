@@ -7,7 +7,7 @@ include(${CMAKE_SOURCE_DIR}/cmake/CopyWxTranslations.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/CopyDependencies.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/AddCpuOptions.cmake)
 
-find_package(wxWidgets REQUIRED html net adv core base)
+find_package(wxWidgets REQUIRED base)
 include(${wxWidgets_USE_FILE})
 if (APPLE)
   # /usr/local/share/cmake/yaml-cpp/yaml-cpp-config.cmake sets
@@ -28,7 +28,7 @@ endif()
 message("YAML_CPP_INCLUDE_DIRS=${YAML_CPP_INCLUDE_DIRS}")
 message("YAML_CPP_LIBRARIES=${YAML_CPP_LIBRARIES}")
 
-include_directories(${CMAKE_BINARY_DIR}/src/core/go_defs.h ${CMAKE_CURRENT_SOURCE_DIR}/resource ${CMAKE_SOURCE_DIR}/src/core)
+include_directories(${CMAKE_BINARY_DIR}/src/core/go_defs.h ${CMAKE_CURRENT_SOURCE_DIR}/resource ${CMAKE_SOURCE_DIR}/src/core ${CMAKE_SOURCE_DIR}/ext/stb)
 include_directories(${RT_INCLUDE_DIRS})
 include_directories(${PORTAUDIO_INCLUDE_DIRS})
 include_directories(${ZITACONVOLVER_INCLUDE_DIRS})
@@ -66,49 +66,10 @@ control/GOEventDistributor.cpp
 control/GOLabelControl.cpp
 control/GOPistonControl.cpp
 gui/GOGuiImageCache.cpp
-gui/GOGuiLog.cpp
 gui/GOGuiOrgan.cpp
-gui/dialogs/common/GODialogCloser.cpp
 gui/dialogs/common/GODialogSizeSet.cpp
-gui/dialogs/common/GODialogTab.cpp
-gui/dialogs/common/GOSimpleDialog.cpp
-gui/dialogs/common/GOTabbedDialog.cpp
-gui/dialogs/midi-event/GOMidiEventDeviceChoice.cpp
-gui/dialogs/midi-event/GOMidiEventDialog.cpp
-gui/dialogs/midi-event/GOMidiEventKeyTab.cpp
-gui/dialogs/midi-event/GOMidiEventRecvTab.cpp
-gui/dialogs/midi-event/GOMidiEventSendTab.cpp
-gui/dialogs/organ-settings/GOOrganSettingsTab.cpp
-gui/dialogs/organ-settings/GOOrganSettingsDialog.cpp
-gui/dialogs/organ-settings/GOOrganSettingsEnclosuresTab.cpp
-gui/dialogs/organ-settings/GOOrganSettingsPipesTab.cpp
-gui/dialogs/settings/GOSettingsAudio.cpp
-gui/dialogs/settings/GOSettingsDeviceMatchDialog.cpp
-gui/dialogs/settings/GOSettingsDialog.cpp
-gui/dialogs/settings/GOSettingsMetronome.cpp
-gui/dialogs/settings/GOSettingsMidiDeviceList.cpp
-gui/dialogs/settings/GOSettingsMidiDevices.cpp
-gui/dialogs/settings/GOSettingsMidiInitial.cpp
-gui/dialogs/settings/GOSettingsPaths.cpp
-gui/dialogs/settings/GOSettingsPorts.cpp
-gui/dialogs/settings/GOSettingsOptions.cpp
-gui/dialogs/settings/GOSettingsOrgans.cpp
-gui/dialogs/settings/GOSettingsReverb.cpp
-gui/dialogs/settings/GOSettingsTemperaments.cpp
-gui/dialogs/GOMidiChannelMappingDialog.cpp
-gui/dialogs/GOMidiObjectsDialog.cpp
-gui/dialogs/GONewReleaseDialog.cpp
-gui/dialogs/GOProgressDialog.cpp
-gui/dialogs/GOPropertiesDialog.cpp
-gui/dialogs/GOSelectOrganDialog.cpp
-gui/dialogs/GOSplash.cpp
 gui/dialogs/go-message-boxes.cpp
-gui/document-base/GODocumentBase.cpp
-gui/document-base/GODocumentView.cpp
-gui/frames/GOAppWindow.cpp
-gui/frames/GOLogWindow.cpp
 gui/frames/GOMainWindowData.cpp
-gui/frames/GOStopsWindow.cpp
 gui/panels/primitives/GOBitmap.cpp
 gui/panels/primitives/GODC.cpp
 gui/panels/primitives/GOFont.cpp
@@ -126,7 +87,6 @@ gui/panels/GOGUIHW1DisplayMetrics.cpp
 gui/panels/GOGUIImage.cpp
 gui/panels/GOGUILayoutEngine.cpp
 gui/panels/GOGUIMidiControl.cpp
-gui/panels/GOGUIPanelView.cpp
 gui/panels/GOGUISetterDisplayMetrics.cpp
 gui/panels/GOGUILabel.cpp
 gui/panels/GOGUIManual.cpp
@@ -134,16 +94,9 @@ gui/panels/GOGUIManualBackground.cpp
 gui/panels/GOGUIMasterPanel.cpp
 gui/panels/GOGUIMetronomePanel.cpp
 gui/panels/GOGUIPanel.cpp
-gui/panels/GOGUIPanelWidget.cpp
 gui/panels/GOGUIRecorderPanel.cpp
 gui/panels/GOGUISequencerPanel.cpp
 gui/size/GOSizeKeeper.cpp
-gui/wxcontrols/GOAudioGauge.cpp
-gui/wxcontrols/GOGrid.cpp
-gui/wxcontrols/GORightVisiblePicker.cpp
-gui/wxcontrols/go_gui_utils.cpp
-help/GOHelpController.cpp
-help/GOHelpRequestor.cpp
 loader/GOFileStore.cpp
 loader/GOLoaderFilename.cpp
 loader/GOLoadThread.cpp
@@ -262,7 +215,6 @@ temperaments/GOTemperament.cpp
 temperaments/GOTemperamentCent.cpp
 temperaments/GOTemperamentList.cpp
 temperaments/GOTemperamentUser.cpp
-updater/GOUpdateChecker.cpp
 yaml/GOSaveableToYaml.cpp
 yaml/GOYamlModel.cpp
 yaml/go-wx-yaml.cpp
@@ -279,30 +231,13 @@ if (USE_INTERNAL_ZITACONVOLVER)
 endif()
 
 add_library(golib STATIC ${grandorgue_src})
-set(go_libs ${wxWidgets_LIBRARIES} ${YAML_CPP_LIBRARIES} ${RT_LIBRARIES} ${PORTAUDIO_LIBRARIES} ${FFTW_LIBRARIES} ${ZITACONVOLVER_LIBRARIES} CURL::libcurl)
+set(go_libs ${wxWidgets_LIBRARIES} ${YAML_CPP_LIBRARIES} ${RT_LIBRARIES} ${PORTAUDIO_LIBRARIES} ${FFTW_LIBRARIES} ${ZITACONVOLVER_LIBRARIES})
 set(go_libdir ${wxWidgets_LIBRARY_DIRS} ${RT_LIBDIR} ${PORTAUDIO_LIBDIR} ${FFTW_LIBDIR})
 target_include_directories(golib PUBLIC ${YAML_CPP_INCLUDE_DIRS})
 target_link_libraries(golib GrandOrgueImages GrandOrgueCore ${go_libs})
 link_directories(${go_libdir})
 
-if (WIN32)
-  set_source_files_properties("${RESOURCEDIR}/GrandOrgue.rc" PROPERTIES GENERATED "YES")
-  add_executable(GrandOrgue WIN32 gui/GOGuiApp.cpp "${RESOURCEDIR}/GrandOrgue.rc")
-  add_dependencies(GrandOrgue resources) # GrandOrgue.rc and GrandOrgue.manifest & GOIcon.ico referenced from GrandOrgue.rc
-  add_linker_option(GrandOrgue large-address-aware)
-else ()
-   add_executable(GrandOrgue gui/GOGuiApp.cpp)
-endif ()
-
-BUILD_EXECUTABLE(GrandOrgue)
-target_link_libraries(GrandOrgue golib)
-
-if (INSTALL_DEPEND STREQUAL "ON")
-  CopyWxTranslations()
-  CopyDependencies(GrandOrgue "${BININSTDIR}/GrandOrgue${CMAKE_EXECUTABLE_SUFFIX}" ${go_libs} ${go_libdir})
-endif()
-
 if (GO_USE_JACK)
    add_definitions(-DGO_USE_JACK)
-   target_link_libraries(golib PkgConfig::JACK)
+   target_link_libraries(golib GOJack)
 endif ()

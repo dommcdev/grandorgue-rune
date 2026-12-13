@@ -25,7 +25,7 @@ public:
     : GOGUIControl(pPanel, pControl), p_MidiObject(pMidiObject) {}
 
   /**
-   * Opens a MIDI configuration dialog on a right mouse click
+   * Asks the interface to configure the MIDI of the object on a right click
    * @param isRightClick is it a right mouse click
    * @return the value of isRightClick
    */

@@ -56,7 +56,7 @@ void GOGUIButton::Init(
   m_DispRow = y_pos;
   m_GridType = gridType.value_or(m_GridType);
 
-  m_TextColor = wxColour(0x80, 0x00, 0x00);
+  m_TextColor = GOLogicalColour(0x80, 0x00, 0x00);
   m_FontSize = 9;
   m_FontName = wxT("");
   m_DispLabelText = dispLabelText.value_or(p_ButtonControl->GetName());
@@ -390,7 +390,7 @@ void GOGUIButton::Layout() {
 
 bool GOGUIButton::HandleMousePress(
   int x, int y, bool right, GOGUIMouseState &state) {
-  if (!m_MouseRect.Contains(x, y))
+  if (!go_rect_contains(m_MouseRect, x, y))
     return false;
   if (m_Radius) {
     if (

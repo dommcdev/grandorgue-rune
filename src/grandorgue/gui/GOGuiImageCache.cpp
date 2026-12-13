@@ -7,15 +7,26 @@
 
 #include "GOGuiImageCache.h"
 
+#include <cstring>
+
 #include <wx/intl.h>
-#include <wx/mstream.h>
+#include <wx/log.h>
+
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_NO_STDIO
+#define STBI_NO_HDR
+#define STBI_NO_LINEAR
+#define STBI_NO_PSD
+#define STBI_NO_PIC
+#define STBI_NO_PNM
+#include "stb_image.h"
 
 #include "files/GOOpenedFile.h"
 #include "loader/GOLoaderFilename.h"
 
 #include "GOBuffer.h"
-#include "GOGuiLog.h"
-#include "Images.h"
+
+#define GOBitmapPrefix "../GO:"
 
 #define BITMAP_LIST                                                            \
   WOOD(01, 02)                                                                 \
@@ -138,7 +149,8 @@
   DECLARE_IMAGE(ManualSharp##C##Up##D, "Manual" #A #D "Off_Sharp");            \
   DECLARE_IMAGE(ManualSharp##C##Down##D, "Manual" #A #D "On_Sharp");
 
-#define DECLARE_IMAGE(A, B) wxImage GetImage_##A();
+
+#define DECLARE_IMAGE(A, B) const unsigned char *GetImageData_##A(size_t &size);
 #define DECLARE_IMAGE_ROT(A, B)
 
 BITMAP_LIST
@@ -146,154 +158,162 @@ BITMAP_LIST
 #undef DECLARE_IMAGE
 #undef DECLARE_IMAGE_ROT
 
-#define GOBitmapPrefix "../GO:"
-
 #define DECLARE_IMAGE(A, B)                                                    \
-  RegisterImage(                                                               \
-    wxT(GOBitmapPrefix B), WX_EMPTY_STRING, new wxImage(GetImage_##A()));
+  {                                                                            \
+    size_t size;                                                               \
+    const unsigned char *pData = GetImageData_##A(size);                       \
+    RegisterBuiltin(wxT(GOBitmapPrefix B), pData, size);                       \
+  }
 #define DECLARE_IMAGE_ROT(A, B)                                                \
-  static wxImage A##_r(GetImage_##A().Rotate90());                             \
-  RegisterImage(wxT(GOBitmapPrefix B), WX_EMPTY_STRING, new wxImage(A##_r));
+  {                                                                            \
+    size_t size;                                                               \
+    const unsigned char *pData = GetImageData_##A(size);                       \
+    RegisterBuiltin(wxT(GOBitmapPrefix B), pData, size, true);                 \
+  }
 
-const wxString GOGuiImageCache::WX_EMPTY_STRING = wxEmptyString;
+void GOGuiImageCache::RegisterBuiltins() { BITMAP_LIST; }
 
-const wxImage *GOGuiImageCache::FindImage(
-  const wxString &filename, const wxString &maskname) const {
-  const wxImage *pImage = nullptr;
-
-  for (unsigned i = 0; i < m_filenames.size(); i++)
-    if (m_filenames[i] == filename && m_masknames[i] == maskname) {
-      pImage = m_images[i];
-      break;
-    }
-  return pImage;
-}
-
-void GOGuiImageCache::RegisterImage(
-  const wxString &filename, const wxString &maskname, wxImage *pImage) {
-  m_images.push_back(pImage);
-  m_filenames.push_back(filename);
-  m_masknames.push_back(maskname);
-}
+#undef DECLARE_IMAGE
+#undef DECLARE_IMAGE_ROT
 
 GOGuiImageCache::GOGuiImageCache(const GOFileStore &fileStore)
   : r_FileStore(fileStore) {
-  BITMAP_LIST;
+  RegisterBuiltins();
 }
 
-const wxImage *GOGuiImageCache::GetWoodImage(unsigned woodImageNum) const {
-  return FindImage(
-    wxString::Format(wxT(GOBitmapPrefix "wood%02d"), woodImageNum),
-    wxEmptyString);
+GOGuiImageCache::~GOGuiImageCache() = default;
+
+void GOGuiImageCache::RegisterBuiltin(
+  const wxString &name,
+  const unsigned char *pData,
+  size_t size,
+  bool isRotated) {
+  m_builtins[name] = BuiltinImage{pData, size, isRotated};
+}
+
+bool GOGuiImageCache::decode(
+  const unsigned char *pData, size_t size, GOImage &outImage) {
+  int width = 0;
+  int height = 0;
+  int nChannels = 0;
+  stbi_uc *pPixels = stbi_load_from_memory(
+    pData, (int)size, &width, &height, &nChannels, STBI_rgb_alpha);
+  const bool isOk = pPixels && width > 0 && height > 0;
+
+  if (isOk) {
+    outImage.m_Width = width;
+    outImage.m_Height = height;
+    outImage.m_Rgba.assign(pPixels, pPixels + (size_t)width * height * 4);
+  }
+  if (pPixels)
+    stbi_image_free(pPixels);
+  return isOk;
+}
+
+/* As wxImage::Rotate90(true): the top-left pixel goes to the top-right. */
+GOImage GOGuiImageCache::rotateClockwise(const GOImage &image) {
+  GOImage result;
+  const unsigned w = image.m_Width;
+  const unsigned h = image.m_Height;
+
+  result.m_Width = h;
+  result.m_Height = w;
+  result.m_Rgba.resize(image.m_Rgba.size());
+  for (unsigned y = 0; y < h; y++)
+    for (unsigned x = 0; x < w; x++)
+      std::memcpy(
+        &result.m_Rgba[((size_t)x * h + (h - 1 - y)) * 4],
+        &image.m_Rgba[((size_t)y * w + x) * 4],
+        4);
+  return result;
+}
+
+const GOImage *GOGuiImageCache::AddImage(
+  const wxString &filename, const wxString &maskname, GOImage &&image) {
+  auto oImage = std::make_unique<GOImage>(std::move(image));
+  const GOImage *pImage = oImage.get();
+
+  oImage->m_Id = mo_images.size() + 1;
+  mo_images.push_back(std::move(oImage));
+  mp_ByName[{filename, maskname}] = pImage;
+  return pImage;
+}
+
+const GOImage *GOGuiImageCache::GetImage(unsigned id) const {
+  return id >= 1 && id <= mo_images.size() ? mo_images[id - 1].get() : nullptr;
+}
+
+const GOImage *GOGuiImageCache::GetWoodImage(unsigned woodImageNum) {
+  const wxString name
+    = wxString::Format(wxT(GOBitmapPrefix "wood%02u"), woodImageNum);
+
+  return m_builtins.count(name) ? LoadImage(name) : nullptr;
 }
 
 bool GOGuiImageCache::LoadImageFromFile(
-  const wxString &filename, wxImage &image) {
-  bool result;
-  GOGuiLog *const log = dynamic_cast<GOGuiLog *>(wxLog::GetActiveTarget());
+  const wxString &filename, GOImage &outImage) {
+  bool result = false;
+  auto it = m_builtins.find(filename);
 
-  if (log)
-    log->SetCurrentFileName(filename);
+  if (it != m_builtins.end()) {
+    const BuiltinImage &builtin = it->second;
 
-  try {
+    result = decode(builtin.p_data, builtin.m_size, outImage);
+    if (result && builtin.m_IsRotated)
+      outImage = rotateClockwise(outImage);
+  } else {
     GOLoaderFilename name;
+
     name.Assign(filename);
 
     std::unique_ptr<GOOpenedFile> file = name.Open(r_FileStore);
     GOBuffer<char> data;
 
-    result = file->ReadContent(data);
-    if (result) {
-      wxMemoryInputStream is(data.get(), data.GetSize());
-
-      result = image.LoadFile(is, wxBITMAP_TYPE_ANY, -1);
-    }
-
-    if (log)
-      log->ClearCurrentFileName();
-  } catch (...) {
-    if (log)
-      log->ClearCurrentFileName();
-    throw;
+    if (file->ReadContent(data))
+      result = decode(
+        reinterpret_cast<const unsigned char *>(data.get()),
+        data.GetSize(),
+        outImage);
   }
   return result;
 }
 
-const wxImage *GOGuiImageCache::LoadImage(
+const GOImage *GOGuiImageCache::LoadImage(
   const wxString &filename, const wxString &maskName) {
-  const wxImage *pImage = FindImage(filename, maskName);
+  auto found = mp_ByName.find({filename, maskName});
+  const GOImage *pImage = found != mp_ByName.end() ? found->second : nullptr;
 
   if (!pImage) {
-    wxImage image, maskimage;
+    GOImage image;
 
     if (!LoadImageFromFile(filename, image))
       throw wxString::Format(
         _("Failed to open the graphic '%s'"), filename.c_str());
 
-    if (maskName != wxEmptyString) {
-      if (!LoadImageFromFile(maskName, maskimage))
+    if (!maskName.IsEmpty()) {
+      GOImage mask;
+
+      if (!LoadImageFromFile(maskName, mask))
         throw wxString::Format(
           _("Failed to open the graphic '%s'"), maskName.c_str());
-
-      if (
-        image.GetWidth() != maskimage.GetWidth()
-        || image.GetHeight() != maskimage.GetHeight())
+      if (image.m_Width != mask.m_Width || image.m_Height != mask.m_Height)
         throw wxString::Format(
           _("bitmap size of '%s' does not match mask '%s'"),
           filename.c_str(),
           maskName.c_str());
 
-      image.SetMaskFromImage(maskimage, 0xFF, 0xFF, 0xFF);
-    }
+      // White mask pixels make the image transparent there; the image's own
+      // alpha is kept elsewhere (as wxImage::SetMaskFromImage + InitAlpha).
+      const size_t nPixels = (size_t)image.m_Width * image.m_Height;
 
-    wxImage *pNewImage = new wxImage(image);
+      for (size_t pixelI = 0; pixelI < nPixels; pixelI++) {
+        const uint8_t *pMask = &mask.m_Rgba[pixelI * 4];
 
-    if (pNewImage->HasMask()) {
-      if (!pNewImage->HasAlpha()) {
-        /* No alpha channel yet: convert mask to alpha.
-          InitAlpha() sets mask-colored pixels to alpha=0, all others to
-          alpha=255, then removes the mask. Calling it when HasAlpha() is
-          true would trigger a wxWidgets assertion and corrupt the image. */
-        pNewImage->InitAlpha();
-      } else {
-        /* Image already has an alpha channel (e.g. a PNG with embedded alpha).
-          InitAlpha() must not be called here — apply the mask manually:
-          pixels whose RGB matches the mask color are made fully transparent;
-          all other pixels keep their existing alpha value.
-
-          We cannot rely on the wxImage mask (chroma-key) alone because
-          GOBitmap::BuildBitmapFrom() copies img.GetAlpha() directly into the
-          compositing result (memcpy on img.GetAlpha()). The mask is never
-          consulted there, so any mask-colored pixel that the PNG marks as
-          opaque (alpha=255) would be rendered opaque — the mask would be
-          silently ignored. Applying the mask to the alpha channel here ensures
-          correct transparency regardless of how the image is later composited.
-
-          GetData() returns pixels as RGBRGBRGB... with no padding — exactly
-          3 bytes per pixel — per wxImage::GetData() documentation:
-          https://docs.wxwidgets.org/latest/classwx_image.html
-        */
-        const unsigned char maskR = pNewImage->GetMaskRed();
-        const unsigned char maskG = pNewImage->GetMaskGreen();
-        const unsigned char maskB = pNewImage->GetMaskBlue();
-        const unsigned nPixels = pNewImage->GetWidth() * pNewImage->GetHeight();
-        const unsigned char *pData = pNewImage->GetData();
-        unsigned char *pAlpha = pNewImage->GetAlpha();
-
-        for (unsigned nPixelsRest = nPixels; nPixelsRest > 0;
-             nPixelsRest--, pAlpha++) {
-          const unsigned char r = *pData++;
-          const unsigned char g = *pData++;
-          const unsigned char b = *pData++;
-
-          if (r == maskR && g == maskG && b == maskB)
-            *pAlpha = 0;
-        }
-        pNewImage->SetMask(false);
+        if (pMask[0] == 0xFF && pMask[1] == 0xFF && pMask[2] == 0xFF)
+          image.m_Rgba[pixelI * 4 + 3] = 0;
       }
     }
-    RegisterImage(filename, maskName, pNewImage);
-    pImage = pNewImage;
+    pImage = AddImage(filename, maskName, std::move(image));
   }
   return pImage;
 }

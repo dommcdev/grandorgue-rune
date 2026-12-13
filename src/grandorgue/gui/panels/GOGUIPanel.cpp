@@ -9,8 +9,8 @@
 
 #include <algorithm>
 
-#include <wx/image.h>
-#include <wx/toplevel.h>
+#include <wx/intl.h>
+
 
 #include "combinations/GOSetter.h"
 #include "combinations/control/GODivisionalButtonControl.h"
@@ -38,8 +38,6 @@
 #include "GOGUILayoutEngine.h"
 #include "GOGUIManual.h"
 #include "GOGUIManualBackground.h"
-#include "GOGUIPanelView.h"
-#include "GOGUIPanelWidget.h"
 #include "GOOrganController.h"
 
 GOGUIPanel::GOGUIPanel(
@@ -55,7 +53,6 @@ GOGUIPanel::GOGUIPanel(
     m_GroupName(),
     o_metrics(0),
     o_layout(0),
-    p_view(0),
     m_InitialOpenWindow(false) {
   p_OrganController->RegisterSaveableObject(this);
 }
@@ -85,13 +82,16 @@ const wxString &GOGUIPanel::GetName() { return m_Name; }
 
 const wxString &GOGUIPanel::GetGroupName() { return m_GroupName; }
 
-const wxImage *GOGUIPanel::LoadImage(
+const GOImage *GOGUIPanel::LoadImage(
   const wxString &filename, const wxString &maskname) {
   return r_ImageCache.LoadImage(filename, maskname);
 }
 
-GODocumentBase *GOGUIPanel::GetDocument() const {
-  return p_view ? p_view->GetDocument() : nullptr;
+GOMidiObject *GOGUIPanel::TakeMidiConfigRequest() {
+  GOMidiObject *pObject = p_MidiConfigRequest;
+
+  p_MidiConfigRequest = nullptr;
+  return pObject;
 }
 
 void GOGUIPanel::Init(
@@ -772,13 +772,8 @@ unsigned GOGUIPanel::GetHeight() { return o_metrics->GetScreenHeight(); }
 void GOGUIPanel::SetInitialOpenWindow(bool open) { m_InitialOpenWindow = open; }
 
 void GOGUIPanel::AddEvent(GOGUIControl *control) {
-  if (p_view)
-    p_view->AddEvent(control);
-}
-
-void GOGUIPanel::CaptureSizeInfo(const wxTopLevelWindow &win) {
-  GOSizeKeeper::CaptureSizeInfo(win);
-  m_InitialOpenWindow = win.IsVisible();
+  if (f_OnControlChanged)
+    f_OnControlChanged(*this, *control);
 }
 
 void GOGUIPanel::LoadControl(
@@ -864,6 +859,6 @@ void GOGUIPanel::HandleMouseScroll(int x, int y, int amount) {
       return;
 }
 
-const wxImage *GOGUIPanel::GetWoodImage(unsigned woodImageNumber) const {
+const GOImage *GOGUIPanel::GetWoodImage(unsigned woodImageNumber) const {
   return r_ImageCache.GetWoodImage(woodImageNumber);
 }

@@ -10,7 +10,7 @@
 
 #include <optional>
 
-#include <wx/colour.h>
+#include "GOLogicalColour.h"
 
 #include "primitives/GOBitmap.h"
 #include "primitives/GOFont.h"
@@ -32,7 +32,7 @@ protected:
   unsigned m_FontSize;
   wxString m_FontName;
   GOFont m_Font;
-  wxColor m_TextColor;
+  GOLogicalColour m_TextColor;
   wxString m_DispLabelText;
   wxRect m_TextRect;
   unsigned m_TextWidth;

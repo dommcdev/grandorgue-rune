@@ -7,9 +7,7 @@
 
 #include "GOSoundSystem.h"
 
-#include <wx/app.h>
 #include <wx/intl.h>
-#include <wx/window.h>
 
 #include "buffer/GOSoundBufferMutable.h"
 #include "config/GOConfig.h"
@@ -170,29 +168,11 @@ void GOSoundSystem::FillDeviceNamePattern(
   pattern.SetPhysicalName(deviceInfo.GetFullName());
 }
 
-void GOSoundSystem::ResetMeters() {
-  wxWindow *const topWindow = wxTheApp ? wxTheApp->GetTopWindow() : nullptr;
+// The interface polls GOOrganController::GetMeterInfo() on its own clock; a
+// closed sound system only bumps the generation so it resets its clip lights.
+void GOSoundSystem::ResetMeters() { m_MeterResetGeneration++; }
 
-  if (topWindow) {
-    wxCommandEvent event(wxEVT_METERS, 0);
-
-    event.SetInt(0x1);
-    topWindow->GetEventHandler()->AddPendingEvent(event);
-  }
-}
-
-void GOSoundSystem::UpdateMeter() {
-  /* Update meters */
-  meter_counter += GetSamplesPerBuffer();
-  if (meter_counter >= 6144) // update 44100 / (N / 2) = ~14 times per second
-  {
-    wxCommandEvent event(wxEVT_METERS, 0);
-    event.SetInt(0x0);
-    if (wxTheApp->GetTopWindow())
-      wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
-    meter_counter = 0;
-  }
-}
+void GOSoundSystem::UpdateMeter() {}
 
 wxString GOSoundSystem::getState() {
   if (!mp_SoundPorts.size())

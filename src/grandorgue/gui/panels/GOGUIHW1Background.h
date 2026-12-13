@@ -14,7 +14,7 @@
 
 #include "GOGUIControl.h"
 
-class wxImage;
+struct GOImage;
 
 class GOGUIHW1Background : public GOGUIControl {
   class GOBackgroundImage {
@@ -22,7 +22,7 @@ class GOGUIHW1Background : public GOGUIControl {
     wxRect rect;
     GOBitmap bmp;
 
-    GOBackgroundImage(wxRect Rect, const wxImage *pImage) : rect(Rect) {
+    GOBackgroundImage(wxRect Rect, const GOImage *pImage) : rect(Rect) {
       bmp.SetSourceImage(pImage);
     }
   };

@@ -152,7 +152,7 @@ GOGUISetterDisplayMetrics::GOGUISetterDisplayMetrics(
   m_DispDrawstopInsetBackgroundImageNum = background_img;
   m_DispControlLabelFont = wxT("Times New Roman");
   m_DispShortcutKeyLabelFont = wxT("Times New Roman");
-  m_DispShortcutKeyLabelColour = wxColour(0xFF, 0xFF, 0x00);
+  m_DispShortcutKeyLabelColour = GOLogicalColour(0xFF, 0xFF, 0x00);
   m_DispGroupLabelFont = wxT("Times New Roman");
   m_DispDrawstopCols = 0;
   m_DispDrawstopRows = 0;

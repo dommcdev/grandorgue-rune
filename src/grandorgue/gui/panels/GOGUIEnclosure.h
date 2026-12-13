@@ -8,7 +8,7 @@
 #ifndef GOGUIENCLOSURE_H
 #define GOGUIENCLOSURE_H
 
-#include <wx/colour.h>
+#include "GOLogicalColour.h"
 
 #include <vector>
 
@@ -25,7 +25,7 @@ private:
   unsigned m_FontSize;
   wxString m_FontName;
   GOFont m_Font;
-  wxColor m_TextColor;
+  GOLogicalColour m_TextColor;
   wxString m_Text;
   wxRect m_TextRect;
   unsigned m_TextWidth;

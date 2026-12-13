@@ -7,7 +7,6 @@
 
 #include "GOGUIDisplayMetrics.h"
 
-#include <wx/font.h>
 #include <wx/intl.h>
 
 unsigned GOGUIDisplayMetrics::computeCellOffset(

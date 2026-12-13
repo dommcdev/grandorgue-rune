@@ -9,16 +9,15 @@
 
 #include <wx/intl.h>
 
-#include "gui/GOGuiOrgan.h"
 #include "midi/objects/GOMidiPlayingObject.h"
+
+#include "GOGUIPanel.h"
 
 bool GOGUIMidiControl::HandleMidiConfig(bool isRightClick) {
 
   if (isRightClick && p_MidiObject) {
-    GOGuiOrgan *pOrgan = dynamic_cast<GOGuiOrgan *>(GetDocument());
-
-    if (pOrgan)
-      pOrgan->ShowMIDIEventDialog(*p_MidiObject, p_MidiObject);
+    // The interface asks the panel after the click and opens its dialog
+    p_panel->RequestMidiConfig(p_MidiObject);
   }
   return isRightClick;
 }

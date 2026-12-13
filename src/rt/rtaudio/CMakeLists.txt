@@ -60,7 +60,7 @@ elseif (${CMAKE_SYSTEM_NAME} MATCHES "Linux")
 
    if (RTAUDIO_USE_JACK)
       add_definitions(-D__UNIX_JACK__)
-      target_link_libraries(RtAudio PkgConfig::JACK)
+      target_link_libraries(RtAudio GOJack)
    endif ()
 
    if (RTAUDIO_USE_ALSA)
@@ -83,7 +83,7 @@ elseif (${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
 
    if (RTAUDIO_USE_JACK)
       add_definitions(-D__UNIX_JACK__)
-      target_link_libraries(RtAudio PkgConfig::JACK)
+      target_link_libraries(RtAudio GOJack)
    endif ()
 
    if (RTAUDIO_USE_CORE)

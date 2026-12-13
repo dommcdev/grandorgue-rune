@@ -25,6 +25,14 @@ class GOConfigReader;
 class GOControl;
 class GODC;
 
+/**
+ * Whether (x, y) lies in rect, as wxRect::Contains, which lives in wxCore.
+ */
+inline bool go_rect_contains(const wxRect &rect, int x, int y) {
+  return x >= rect.x && y >= rect.y && x < rect.x + rect.width
+    && y < rect.y + rect.height;
+}
+
 class GOGUIControl : private GOSaveableObject,
                      protected GOControlChangedHandler {
 protected:
@@ -55,9 +63,11 @@ public:
 
   GOControl *GetControl() const { return p_control; }
 
-  GODocumentBase *GetDocument() const {
-    return p_panel ? p_panel->GetDocument() : nullptr;
-  }
+  GOGUIPanel *GetPanel() const { return p_panel; }
+  /** @return whether a state change awaits a redraw */
+  bool IsDrawPending() const { return m_DrawPending; }
+  /** Marks the pending redraw as done; called when the panel is drawn. */
+  void ClearDrawPending() { m_DrawPending = false; }
 
   virtual void Load(GOConfigReader &cfg, wxString group);
   virtual void Layout();

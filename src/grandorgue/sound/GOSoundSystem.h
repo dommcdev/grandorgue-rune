@@ -8,6 +8,7 @@
 #ifndef GOSOUNDSYSTEM_H
 #define GOSOUNDSYSTEM_H
 
+#include <atomic>
 #include <memory>
 #include <vector>
 
@@ -46,6 +47,7 @@ private:
   GOMutex m_lock;
 
   unsigned meter_counter;
+  std::atomic<unsigned> m_MeterResetGeneration{0};
 
   void StartStreams();
 
@@ -62,6 +64,10 @@ protected:
   void OnNewAudioPeriod() override { UpdateMeter(); }
 
 public:
+  /** Incremented whenever the meters restart (the sound system closes), so a
+   * polling interface knows to clear its clip indicators. */
+  unsigned GetMeterResetGeneration() const { return m_MeterResetGeneration; }
+
   static void FillDeviceNamePattern(
     const GOSoundDevInfo &deviceInfo, GODeviceNamePattern &pattern);
 

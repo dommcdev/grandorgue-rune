@@ -125,6 +125,11 @@ option(USE_INTERNAL_PORTAUDIO "Use builtin PortAudio sources" ON)
 option(USE_INTERNAL_ZITACONVOLVER "Use builtin Zita Convolver sources" ON)
 option(USE_INTERNAL_CPPTRACE      "Use builtin cpptrace sources" ON)
 option(GO_USE_JACK	      "Use native Jack output" ON)
+if (UNIX AND NOT APPLE)
+  option(GO_JACK_DLOPEN "Load libjack at run time instead of linking it" ON)
+else()
+  option(GO_JACK_DLOPEN "Load libjack at run time instead of linking it" OFF)
+endif()
 if (WIN32 OR APPLE)
    option(INSTALL_DEPEND      "Copy dependencies (wxWidgets libraries and Translations) on installation" ON)
 else ()
@@ -193,8 +198,25 @@ else()
   add_option(-ffast-math)
 endif ()
 
+# The engine is linked into a shared library (src/bridge) that the Rune
+# interface loads, so every static library it pulls in must be PIC.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+find_package(Threads REQUIRED)
+
 if (RTAUDIO_USE_JACK OR RTMIDI_USE_JACK OR GO_USE_JACK)
   pkg_check_modules(JACK REQUIRED IMPORTED_TARGET jack)
+  # GOJack is what the backends link for JACK. With GO_JACK_DLOPEN it is a
+  # shim that loads the system's libjack at run time (src/jackshim), so the
+  # program starts without JACK installed and never bundles a libjack that
+  # mismatches the running server (jackd or PipeWire).
+  if (GO_JACK_DLOPEN)
+    add_library(GOJack STATIC src/jackshim/go_jack_shim.c)
+    target_include_directories(GOJack PUBLIC ${JACK_INCLUDE_DIRS})
+    target_link_libraries(GOJack PUBLIC ${CMAKE_DL_LIBS} Threads::Threads)
+  else()
+    add_library(GOJack INTERFACE)
+    target_link_libraries(GOJack INTERFACE PkgConfig::JACK)
+  endif()
 endif()
 
 # Add ASIO variable
@@ -299,10 +321,6 @@ else()
   find_package(cpptrace REQUIRED)
 endif()
 
-# include libcurl for automatic checking for updates
-# exports CURL::libcurl that can be used in target_link_libraries
-find_package(CURL REQUIRED)
-
 # include FFTW
 pkg_check_modules(FFTW REQUIRED fftw3f)
 
@@ -311,6 +329,10 @@ pkg_check_modules(ZLIB REQUIRED zlib)
 pkg_check_modules(WAVPACK REQUIRED wavpack)
 
 find_package(wxWidgets REQUIRED base)
+# The interface is drawn by Rune, so nothing may use wx GUI classes: build
+# with wxUSE_GUI=0 (as `wx-config --cxxflags base` does) to turn any use of
+# them into a compile error rather than a link to wxCore.
+add_definitions(-DwxUSE_GUI=0)
 message(STATUS "  wxWidgets Unicode?          : ${wxWidgets_USE_UNICODE}")
 message(STATUS "  wxWidgets Debug?            : ${wxWidgets_USE_DEBUG}")
 message(STATUS "  wxWidgets Static linking    : ${wxWidgets_USE_STATIC}")
@@ -346,13 +368,11 @@ add_subdirectory(src/build)
 add_subdirectory(src/images)
 add_subdirectory(src/core)
 add_subdirectory(src/grandorgue)
+add_subdirectory(src/bridge)
 add_subdirectory(src/tools)
-add_subdirectory(po)
-add_subdirectory(help)
 add_subdirectory(sounds)
 add_subdirectory(packages)
 add_subdirectory(perftests)
-add_subdirectory(resources)
 
 if (GO_BUILD_TESTING)
   enable_testing()

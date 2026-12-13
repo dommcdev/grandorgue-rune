@@ -12,11 +12,9 @@
 #include <sstream>
 #include <string>
 
-#include <wx/app.h>
 #include <wx/dir.h>
 #include <wx/filename.h>
 #include <wx/intl.h>
-#include <wx/window.h>
 #include <yaml-cpp/yaml.h>
 
 #include "config/GOConfig.h"
@@ -1216,10 +1214,10 @@ void GOSetter::ButtonStateChanged(int id, bool newState) {
   case ID_SETTER_SET: {
     m_state.isSetActive = newState;
 
-    wxWindow *const pTopWindow = wxTheApp ? wxTheApp->GetTopWindow() : nullptr;
+    GOUiNotifier *const pNotifier = GOUiNotifier::Get();
 
-    if (pTopWindow)
-      pTopWindow->UpdateWindowUI();
+    if (pNotifier)
+      pNotifier->OnSetterActiveChanged(newState);
     break;
   }
   case ID_SETTER_M1:
@@ -1471,12 +1469,16 @@ void GOSetter::ButtonStateChanged(int id, bool newState) {
     SetTranspose(value);
   } break;
   case ID_SETTER_AUDIO_PANIC: {
-    wxCommandEvent event(wxEVT_MENU, ID_AUDIO_PANIC);
-    wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
+    GOUiNotifier *const pNotifier = GOUiNotifier::Get();
+
+    if (pNotifier)
+      pNotifier->OnRequestPanic();
   } break;
   case ID_SETTER_FILE_EXIT: {
-    wxCommandEvent event(wxEVT_MENU, ID_FILE_EXIT);
-    wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
+    GOUiNotifier *const pNotifier = GOUiNotifier::Get();
+
+    if (pNotifier)
+      pNotifier->OnRequestExit();
   } break;
   }
 }
@@ -1485,10 +1487,10 @@ void GOSetter::PreparePlayback() {
   DisplayPos();
   m_NameDisplay.SetContent(m_OrganController->GetOrganName());
 
-  wxCommandEvent event(wxEVT_SETVALUE, ID_METER_FRAME_SPIN);
+  GOUiNotifier *const pNotifier = GOUiNotifier::Get();
 
-  event.SetInt(m_pos);
-  wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
+  if (pNotifier)
+    pNotifier->OnSetterPositionChanged(m_pos);
   m_CrescendoDisplay.SetContent(
     wxString::Format(wxT("%d"), m_crescendopos + 1));
   m_BankDisplay.SetContent(wxString::Format(wxT("%c"), m_bank + wxT('A')));
@@ -1628,9 +1630,10 @@ void GOSetter::SetPosition(int pos, bool push) {
   }
   DisplayPos();
   if (pos != old_pos) {
-    wxCommandEvent event(wxEVT_SETVALUE, ID_METER_FRAME_SPIN);
-    event.SetInt(m_pos);
-    wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
+    GOUiNotifier *const pNotifier = GOUiNotifier::Get();
+
+    if (pNotifier)
+      pNotifier->OnSetterPositionChanged(m_pos);
   }
 }
 
@@ -1684,12 +1687,16 @@ void GOSetter::UpdateTranspose() {
 }
 
 void GOSetter::SetTranspose(int value) {
-  if (m_OrganController->GetSettings().Transpose() != value) {
-    wxCommandEvent event(wxEVT_SETVALUE, ID_METER_TRANSPOSE_SPIN);
-    event.SetInt(value);
-    wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
-  }
+  const bool isChanged
+    = m_OrganController->GetSettings().Transpose() != value;
+
   m_OrganController->GetSettings().Transpose(value);
+  if (isChanged) {
+    GOUiNotifier *const pNotifier = GOUiNotifier::Get();
+
+    if (pNotifier)
+      pNotifier->OnTransposeChanged(value);
+  }
   m_OrganController->AllNotesOff();
   UpdateTranspose();
 }

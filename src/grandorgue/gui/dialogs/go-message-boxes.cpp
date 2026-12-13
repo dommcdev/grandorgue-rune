@@ -7,9 +7,11 @@
 
 #include "go-message-boxes.h"
 
+#include <wx/intl.h>
 #include <wx/log.h>
-#include <wx/msgdlg.h>
 #include <wx/string.h>
+
+#include "GOEvent.h"
 
 bool is_to_import_to_this_organ(
   const wxString &thisOrganName,
@@ -24,18 +26,15 @@ bool is_to_import_to_this_organ(
       contentType,
       fileName,
       fileOrganName);
-    isToImport = wxMessageBox(
-                   wxString::Format(
-                     _("This %s file '%s' was originally made for "
-                       "another organ '%s'. Importing it can cause various "
-                       "problems. Should it really be imported?"),
-                     contentType,
-                     fileName,
-                     fileOrganName),
-                   _("Import File"),
-                   wxYES_NO,
-                   NULL)
-      == wxYES;
+    isToImport = GOAskYesNo(
+      _("Import File"),
+      wxString::Format(
+        _("This %s file '%s' was originally made for "
+          "another organ '%s'. Importing it can cause various "
+          "problems. Should it really be imported?"),
+        contentType,
+        fileName,
+        fileOrganName));
   }
   return isToImport;
 }

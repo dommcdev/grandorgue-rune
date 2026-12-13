@@ -10,7 +10,6 @@
 #include <wx/intl.h>
 
 #include "config/GOConfigReader.h"
-#include "gui/GOGuiOrgan.h"
 #include "model/GOOrganModel.h"
 
 GOButtonControl::GOButtonControl(

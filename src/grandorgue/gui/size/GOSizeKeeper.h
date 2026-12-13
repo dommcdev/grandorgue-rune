@@ -15,7 +15,6 @@
 #include "GOAdditionalSizeKeeper.h"
 #include "GOSaveableObject.h"
 
-class wxTopLevelWindow;
 
 class GOConfigReader;
 class GOConfigWriter;
@@ -27,7 +26,7 @@ class GOConfigWriter;
  */
 class GOSizeKeeper : public GOSaveableObject, public GOAdditionalSizeKeeper {
 private:
-  wxRect m_rect = wxRect(wxDefaultPosition, wxDefaultSize);
+  wxRect m_rect = wxRect(wxDefaultCoord, wxDefaultCoord, wxDefaultCoord, wxDefaultCoord);
   int m_DisplayNum = -1;
   bool m_IsMaximized = false;
   // additional sizes for elements
@@ -49,12 +48,6 @@ public:
 
   // save the size info to the config file
   virtual void Save(GOConfigWriter &cfg) override;
-
-  // gets the current size info of the window
-  virtual void CaptureSizeInfo(const wxTopLevelWindow &win);
-
-  // make the windows position and size as the stored size info
-  void ApplySizeInfo(wxTopLevelWindow &win);
 };
 
 #endif /* GOSIZEKEEPER_H */

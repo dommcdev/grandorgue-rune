@@ -7,16 +7,10 @@
 
 #include "GOGuiOrgan.h"
 
-#include <wx/app.h>
+#include <wx/intl.h>
+#include <wx/log.h>
 
 #include "config/GOConfig.h"
-#include "document-base/GODocumentView.h"
-#include "frames/GOAppWindow.h"
-#include "gui/dialogs/GOMidiObjectstDialog.h"
-#include "gui/dialogs/midi-event/GOMidiEventDialog.h"
-#include "gui/dialogs/organ-settings/GOOrganSettingsDialog.h"
-#include "gui/frames/GOMainWindowData.h"
-#include "gui/frames/GOStopsWindow.h"
 #include "gui/panels/GOGUIBankedGeneralsPanel.h"
 #include "gui/panels/GOGUICouplerManualsAndVolumePanel.h"
 #include "gui/panels/GOGUICouplerPanel.h"
@@ -25,25 +19,19 @@
 #include "gui/panels/GOGUIMasterPanel.h"
 #include "gui/panels/GOGUIMetronomePanel.h"
 #include "gui/panels/GOGUIPanel.h"
-#include "gui/panels/GOGUIPanelView.h"
 #include "gui/panels/GOGUIRecorderPanel.h"
 #include "gui/panels/GOGUISequencerPanel.h"
-#include "gui/size/GOResizable.h"
 #include "loader/GOProgressMonitor.h"
 #include "midi/GOMidiSystem.h"
 #include "midi/events/GOMidiEvent.h"
 #include "threading/GOMutexLocker.h"
 
-#include "GOEvent.h"
 #include "GOOrgan.h"
-#include "go_ids.h"
 
 static const wxString WX_ORGAN = wxT("Organ");
 
-GOGuiOrgan::GOGuiOrgan(
-  GOResizable *pMainWindow, GOConfig &config, GOMidiSystem &midi)
-  : p_MainWindow(pMainWindow),
-    r_config(config),
+GOGuiOrgan::GOGuiOrgan(GOConfig &config, GOMidiSystem &midi)
+  : r_config(config),
     r_MidiSystem(midi),
     m_OrganFileReady(false),
     m_listener() {
@@ -54,10 +42,6 @@ GOGuiOrgan::~GOGuiOrgan() {
   m_listener.SetCallback(NULL);
   CloseOrgan();
 }
-
-/*
- * lifecycle-hook bodies
- */
 
 void GOGuiOrgan::LoadOrganGui(GOConfigReader &cfg) {
   m_IsOrganGuiLoaded = true;
@@ -103,16 +87,18 @@ void GOGuiOrgan::LoadOrganGui(GOConfigReader &cfg) {
   for (GOGUIPanelCreator *pPanelCreator : m_PanelCreators)
     pPanelCreator->CreatePanels(cfg);
 
-  for (GOGUIPanel *pPanel : m_panels)
+  for (GOGUIPanel *pPanel : m_panels) {
     pPanel->Layout();
+    pPanel->SetOnControlChanged(f_OnControlChanged);
+  }
+  m_OpenPanels.clear();
 }
 
 void GOGuiOrgan::SyncState() {
-  if (p_MainWindow)
-    mp_MainWindowData->SetWindowRect(p_MainWindow->GetPosSize());
-  for (GOGUIPanel *pPanel : m_panels)
-    pPanel->SetInitialOpenWindow(false);
-  GODocumentBase::SyncState();
+  if (!m_OpenPanels.empty())
+    for (unsigned n = m_panels.size(), i = 0; i < n; i++)
+      m_panels[i]->SetInitialOpenWindow(
+        i < m_OpenPanels.size() && m_OpenPanels[i]);
 }
 
 void GOGuiOrgan::SaveOrganGui(GOConfigWriter &cfg) {
@@ -130,157 +116,53 @@ void GOGuiOrgan::ClearOrganGui() {
   }
 }
 
+void GOGuiOrgan::SetOnControlChanged(
+  std::function<void(GOGUIPanel &, GOGUIControl &)> fOnControlChanged) {
+  f_OnControlChanged = std::move(fOnControlChanged);
+  for (GOGUIPanel *pPanel : m_panels)
+    pPanel->SetOnControlChanged(f_OnControlChanged);
+}
+
 void GOGuiOrgan::CloseOrgan() {
   m_listener.SetCallback(NULL);
-  // m_sound.CloseSound();
-  CloseWindows();
-  wxTheApp->ProcessPendingEvents();
-
   m_OrganFileReady = false;
+
   GOMutexLocker locker(m_lock);
 
   mp_controller.reset();
-
-  wxCommandEvent event(wxEVT_WINTITLE, 0);
-  event.SetString(wxEmptyString);
-  wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
 }
-
-/*
- * the rest - unrelated to the load/save lifecycle
- */
 
 void GOGuiOrgan::OnMidiEvent(const GOMidiEvent &event) {
   GOMutexLocker locker(m_lock);
 
-  if (!m_OrganFileReady)
-    return;
-
-  if (mp_controller)
+  if (m_OrganFileReady && mp_controller)
     mp_controller->ProcessMidi(event);
 }
 
-/*
- * lifecycle methods
- */
-
-GOOrganController *GOGuiOrgan::LoadOrgan(
+wxString GOGuiOrgan::LoadOrgan(
   const GOOrgan &organ,
   const wxString &cmb,
   bool isGuiOnly,
   GOProgressMonitor &monitor) {
-  wxBusyCursor busy;
-  GOConfig &cfg = r_config;
-
   CloseOrgan();
-  mp_controller.emplace(cfg, *this);
+  mp_controller.emplace(r_config, *this);
 
   wxString error = mp_controller->Load(organ, cmb, isGuiOnly, monitor);
 
   if (error.IsEmpty()) {
-    cfg.AddOrgan(mp_controller->GetOrganInfo());
-    cfg.Flush();
-    {
-      wxCommandEvent event(wxEVT_SETVALUE, ID_METER_AUDIO_SPIN);
-      event.SetInt(mp_controller->GetGain());
-      wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
-    }
-
-    wxCommandEvent event(wxEVT_WINTITLE, 0);
-    event.SetString(mp_controller->GetOrganName());
-    wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
-
-    for (unsigned i = 0; i < GetPanelCount(); i++)
-      if (GetPanel(i)->InitialOpenWindow())
-        ShowPanel(i);
-
-    const GOLogicalRect &mRect(GetMainWindowData()->GetWindowRect());
-
-    if (!mRect.IsEmpty() && p_MainWindow)
-      p_MainWindow->SetPosSize(mRect);
-
+    r_config.AddOrgan(mp_controller->GetOrganInfo());
+    r_config.Flush();
     m_OrganFileReady = true;
     m_listener.SetCallback(this);
     if (!cmb.IsEmpty())
       mp_controller->SetOrganModified();
   } else {
-    if (error != wxT("!")) {
-      wxLogError(wxT("%s\n"), error.c_str());
-      GOMessageBox(error, _("Load error"), wxOK | wxICON_ERROR, NULL);
-    }
-    CloseOrgan(); // also clears mp_controller
+    wxLogError(wxT("%s\n"), error.c_str());
+    CloseOrgan();
   }
-  return mp_controller ? &*mp_controller : nullptr;
+  return error;
 }
 
 bool GOGuiOrgan::UpdateCache(bool compress, GOProgressMonitor &monitor) {
-  if (!mp_controller)
-    return false;
-  return mp_controller->UpdateCache(compress, monitor);
-}
-
-/*
- * the rest, callee-first
- */
-
-void GOGuiOrgan::ShowPanel(unsigned id) {
-  GOGUIPanel *panel = GetPanel(id);
-
-  if (!showWindow(GOGuiOrgan::PANEL, panel)) {
-    registerWindow(
-      GOGuiOrgan::PANEL, panel, GOGUIPanelView::createWithFrame(this, panel));
-  }
-}
-
-void GOGuiOrgan::ShowOrganSettingsDialog() {
-  if (!showWindow(GOGuiOrgan::ORGAN_DIALOG, NULL) && mp_controller) {
-    registerWindow(
-      GOGuiOrgan::ORGAN_DIALOG,
-      NULL,
-      new GOOrganSettingsDialog(*mp_controller, this, nullptr));
-  }
-}
-
-void GOGuiOrgan::ShowMidiList() {
-  if (!showWindow(GOGuiOrgan::MIDI_LIST, NULL) && mp_controller) {
-    registerWindow(
-      GOGuiOrgan::MIDI_LIST,
-      nullptr,
-      new GOMidiObjectsDialog(this, nullptr, *mp_controller));
-  }
-}
-
-void GOGuiOrgan::ShowStops() {
-  if (!showWindow(GOGuiOrgan::STOPS, NULL) && mp_controller) {
-    auto stopsWindow = new GOStopsWindow(
-      this, nullptr, GetStopWindowSizeKeeper(), *mp_controller);
-
-    registerWindow(
-      GOGuiOrgan::STOPS,
-      stopsWindow, // Otherwise GOStopsWindow::SyncState() wont be called
-      stopsWindow);
-  }
-}
-
-void GOGuiOrgan::ShowMIDIEventDialog(
-  GOMidiObject &obj, GOMidiDialogListener *pDialogListener) {
-  if (!showWindow(GOGuiOrgan::MIDI_EVENT, &obj) && mp_controller) {
-    const wxString title = wxString::Format(
-      _("MIDI-Settings for %s - %s"), obj.GetMidiTypeName(), obj.GetName());
-    const wxString dialogSelector
-      = wxString::Format(wxT("%s.%s"), obj.GetMidiTypeCode(), obj.GetName());
-
-    GOMidiEventDialog *dlg = new GOMidiEventDialog(
-      this,
-      NULL,
-      title,
-      mp_controller->GetSettings(),
-      dialogSelector,
-      obj,
-      true,
-      pDialogListener);
-    dlg->RegisterMIDIListener(mp_controller->GetMidi());
-    dlg->SetModificationListener(&*mp_controller);
-    registerWindow(GOGuiOrgan::MIDI_EVENT, &obj, dlg);
-  }
+  return mp_controller ? mp_controller->UpdateCache(compress, monitor) : false;
 }

@@ -66,7 +66,7 @@ void GOGUIEnclosure::Init(GOConfigReader &cfg, wxString group) {
   m_TileOffsetX = 0;
   m_TileOffsetY = 0;
 
-  m_TextColor = wxColour(0xFF, 0xFF, 0xFF);
+  m_TextColor = GOLogicalColour(0xFF, 0xFF, 0xFF);
   m_FontSize = 7;
   m_FontName = wxT("");
   m_Text = m_enclosure->GetName();
@@ -317,13 +317,13 @@ void GOGUIEnclosure::Draw(GODC &dc) {
 
 bool GOGUIEnclosure::HandleMousePress(
   int x, int y, bool right, GOGUIMouseState &state) {
-  if (!m_BoundingRect.Contains(x, y))
+  if (!go_rect_contains(m_BoundingRect, x, y))
     return false;
   if (HandleMidiConfig(right))
     return true;
   else {
     unsigned value;
-    if (!m_MouseRect.Contains(x, y))
+    if (!go_rect_contains(m_MouseRect, x, y))
       return false;
     y -= m_MouseRect.GetY();
     if (y <= m_MouseAxisStart && m_MouseAxisStart != 0)
@@ -346,7 +346,7 @@ bool GOGUIEnclosure::HandleMousePress(
 }
 
 bool GOGUIEnclosure::HandleMouseScroll(int x, int y, int amount) {
-  if (!m_BoundingRect.Contains(x, y) || !amount)
+  if (!go_rect_contains(m_BoundingRect, x, y) || !amount)
     return false;
   m_enclosure->Scroll(amount > 0);
   return true;

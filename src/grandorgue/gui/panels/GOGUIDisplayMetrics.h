@@ -10,7 +10,7 @@
 
 #include <functional>
 
-#include <wx/colour.h>
+#include "GOLogicalColour.h"
 #include <wx/string.h>
 
 #include "primitives/GOFont.h"
@@ -44,7 +44,7 @@ protected:
   unsigned m_DispDrawstopInsetBackgroundImageNum;
   wxString m_DispControlLabelFont;
   wxString m_DispShortcutKeyLabelFont;
-  wxColour m_DispShortcutKeyLabelColour;
+  GOLogicalColour m_DispShortcutKeyLabelColour;
   wxString m_DispGroupLabelFont;
   unsigned m_DispDrawstopCols;
   unsigned m_DispDrawstopRows;

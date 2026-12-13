@@ -8,38 +8,33 @@
 #ifndef GOBITMAP_H
 #define GOBITMAP_H
 
-#include <wx/bitmap.h>
-
-class wxImage;
 class wxRect;
+struct GOImage;
 
 /**
- * This class is designed for building a result wxBitmap instance from a source
- * wxImage instance. It supports both scaling and tiling
+ * A source image and the way a control draws it into its rectangle: tiled
+ * from an offset (a rectangle smaller than the image crops it, a larger one
+ * repeats it) or scaled to fit. The interface does the actual scaling, so
+ * the Build methods only record the mode; they keep the signatures the
+ * controls call them with.
  */
-
 class GOBitmap {
 private:
-  const wxImage *p_SourceImage = nullptr;
-  wxBitmap m_ResultBitmap;
-  double m_Scale = 0.0;
-  int m_ResultWidth = 0;
-  int m_ResultHeight = 0;
-  unsigned m_ResultXOffset = 0;
-  unsigned m_ResultYOffset = 0;
-  bool m_ResultValid = false;
-
-  void BuildBitmapFrom(
-    const wxImage &img, double scale, const wxRect &rect, GOBitmap *background);
+  const GOImage *p_SourceImage = nullptr;
+  bool m_IsTiled = true;
+  unsigned m_TileOffsetX = 0;
+  unsigned m_TileOffsetY = 0;
 
 public:
-  void SetSourceImage(const wxImage *pSourceImg) { p_SourceImage = pSourceImg; }
-
+  void SetSourceImage(const GOImage *pSourceImg) { p_SourceImage = pSourceImg; }
+  const GOImage *GetSourceImage() const { return p_SourceImage; }
   unsigned GetSourceWidth() const;
   unsigned GetSourceHeight() const;
 
+  /** Draw the image scaled to the target rectangle. */
   void BuildScaledBitmap(
     double scale, const wxRect &rect, GOBitmap *background);
+  /** Draw the image tiled across the target rectangle from an offset. */
   void BuildTileBitmap(
     double scale,
     const wxRect &newRect,
@@ -47,9 +42,9 @@ public:
     unsigned newYOffset,
     GOBitmap *background);
 
-  const wxBitmap *GetResultBitmap() const {
-    return m_ResultValid ? &m_ResultBitmap : nullptr;
-  }
+  bool IsTiled() const { return m_IsTiled; }
+  unsigned GetTileOffsetX() const { return m_TileOffsetX; }
+  unsigned GetTileOffsetY() const { return m_TileOffsetY; }
 };
 
 #endif

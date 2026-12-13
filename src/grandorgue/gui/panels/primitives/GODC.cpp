@@ -7,90 +7,78 @@
 
 #include "GODC.h"
 
-#include <wx/dc.h>
-
 #include "GOBitmap.h"
 #include "GOFont.h"
 
-GODC::GODC(wxDC *dc, double scale, double fontScale)
-  : m_DC(dc), m_Scale(scale), m_FontScale(fontScale) {}
-
-wxRect GODC::ScaleRect(const wxRect &rect) {
-  return wxRect(
-    rect.GetX() * m_Scale + 0.5,
-    rect.GetY() * m_Scale + 0.5,
-    rect.GetWidth() * m_Scale + 0.5,
-    rect.GetHeight() * m_Scale + 0.5);
-}
+static const wxChar NO_BREAK_SPACE = 0x00A0;
 
 void GODC::DrawBitmap(GOBitmap &bitmap, const wxRect &target) {
-  const wxBitmap *pBitmap = bitmap.GetResultBitmap();
+  if (bitmap.GetSourceImage()) {
+    GODrawOp op;
 
-  if (pBitmap) {
-    unsigned xpos = target.GetX() * m_Scale + 0.5;
-    unsigned ypos = target.GetY() * m_Scale + 0.5;
-
-    m_DC->DrawBitmap(*pBitmap, xpos, ypos, true);
+    op.m_kind = GODrawOp::IMAGE;
+    op.m_rect = target;
+    op.p_image = bitmap.GetSourceImage();
+    op.m_IsTiled = bitmap.IsTiled();
+    op.m_TileX = bitmap.GetTileOffsetX();
+    op.m_TileY = bitmap.GetTileOffsetY();
+    r_ops.push_back(op);
   }
-}
-
-wxString GODC::WrapText(const wxString &string, unsigned width) {
-  wxString str, line, work;
-  wxCoord cx, cy;
-
-  /* string.Length() + 1 iterations */
-  for (unsigned i = 0; i <= string.Length(); i++) {
-    bool maybreak = false;
-    if (string[i] == wxT(' ') || string[i] == wxT('\n')) {
-      if (work.length() < 2)
-        maybreak = false;
-      else
-        maybreak = true;
-    }
-    if (maybreak || i == string.Length()) {
-      if (!work.Length())
-        continue;
-      m_DC->GetTextExtent(line + wxT(' ') + work, &cx, &cy);
-      if (cx > (int)width) {
-        if (!str.Length())
-          str = line;
-        else
-          str = str + wxT('\n') + line;
-        line = wxT("");
-      }
-
-      if (!line.Length())
-        line = work;
-      else
-        line = line + wxT(' ') + work;
-
-      work = wxT("");
-    } else {
-      if (string[i] == wxT(' ') || string[i] == wxT('\n')) {
-        if (work.Length() && work[work.Length() - 1] != wxT(' '))
-          work += wxT(' ');
-      } else
-        work += string[i];
-    }
-  }
-  if (!str.Length())
-    str = line;
-  else
-    str = str + wxT('\n') + line;
-  return str;
 }
 
 void GODC::DrawText(
   const wxString &text,
   const wxRect &rect,
-  const wxColour &color,
+  const GOLogicalColour &color,
   GOFont &font,
   unsigned text_width,
-  bool align_top) {
-  m_DC->SetTextForeground(color);
-  m_DC->SetFont(font.GetFont(m_Scale * m_FontScale));
-  m_DC->DrawLabel(
-    WrapText(text, m_Scale * text_width),
-    ScaleRect(rect),
-    (align_top ? 0 : wxALIGN_CENTER_VERTICAL) | wxALIGN_CENTER_HORIZONTAL);
+  bool top) {
+  const wxString grouped = groupWords(text);
+
+  if (!grouped.IsEmpty()) {
+    GODrawOp op;
+
+    op.m_kind = GODrawOp::TEXT;
+    op.m_rect = rect;
+    op.m_text = grouped;
+    op.m_colour = color;
+    op.m_FontName = font.GetName();
+    op.m_points = font.GetPoints();
+    op.m_TextWidth = text_width;
+    op.m_IsTopAligned = top;
+    r_ops.push_back(op);
+  }
+}
+
+/*
+ * The same grouping as the wx panels' GODC::WrapText: a word ends at a space
+ * or newline only once it is at least two characters long; until then the
+ * next word is added to it.
+ */
+wxString GODC::groupWords(const wxString &text) {
+  wxString result;
+  wxString work;
+  const unsigned n = text.Length();
+
+  for (unsigned i = 0; i <= n; i++) {
+    const bool isEnd = i == n;
+    const bool isSpace = !isEnd && (text[i] == wxT(' ') || text[i] == wxT('\n'));
+
+    if ((isSpace && work.Length() >= 2) || isEnd) {
+      // trim a trailing no-break space left by a separator at the end
+      while (!work.IsEmpty() && work.Last() == NO_BREAK_SPACE)
+        work.RemoveLast();
+      if (!work.IsEmpty()) {
+        if (!result.IsEmpty())
+          result += wxT(' ');
+        result += work;
+      }
+      work.Clear();
+    } else if (isSpace) {
+      if (!work.IsEmpty() && work.Last() != NO_BREAK_SPACE)
+        work += NO_BREAK_SPACE;
+    } else
+      work += text[i];
+  }
+  return result;
 }

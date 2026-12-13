@@ -4,28 +4,8 @@
 
 include(${CMAKE_SOURCE_DIR}/cmake/ConvertImages.cmake)
 
-find_package(wxWidgets REQUIRED core base)
-include(${wxWidgets_USE_FILE})
 
 set(IMAGE_LIST)
-CONVERTIMAGE(IMAGE_LIST gauge.gif)
-CONVERTIMAGE(IMAGE_LIST help.png)
-CONVERTIMAGE(IMAGE_LIST memory.png)
-CONVERTIMAGE(IMAGE_LIST panic.png)
-CONVERTIMAGE(IMAGE_LIST properties.png)
-CONVERTIMAGE(IMAGE_LIST reload.png)
-CONVERTIMAGE(IMAGE_LIST set.png)
-CONVERTIMAGE(IMAGE_LIST transpose.png)
-CONVERTIMAGE(IMAGE_LIST reverb.png)
-CONVERTIMAGE(IMAGE_LIST open.png)
-CONVERTIMAGE(IMAGE_LIST polyphony.png)
-CONVERTIMAGE(IMAGE_LIST record.png)
-CONVERTIMAGE(IMAGE_LIST save.png)
-CONVERTIMAGE(IMAGE_LIST settings.png)
-CONVERTIMAGE(IMAGE_LIST volume.png)
-CONVERTIMAGE(IMAGE_LIST Splash.jpg)
-CONVERTIMAGE(IMAGE_LIST ASIO.jpg)
-CONVERTIMAGE(IMAGE_LIST "${CMAKE_BINARY_DIR}/GOIcon.ico")
 CONVERTIMAGE(IMAGE_LIST ManualCBlackDown01.png)
 CONVERTIMAGE(IMAGE_LIST ManualCBlackUp01.png)
 CONVERTIMAGE(IMAGE_LIST ManualCWhiteDown01.png)
@@ -239,7 +219,4 @@ CONVERTIMAGE(IMAGE_LIST EnclosureD14.png)
 CONVERTIMAGE(IMAGE_LIST EnclosureD15.png)
 
 BUILD_LIBRARY(GrandOrgueImages ${IMAGE_LIST})
-add_dependencies(GrandOrgueImages resources) # Build GOIcon.ico before generating .cpp from images
-target_link_libraries(GrandOrgueImages ${wxWidgets_LIBRARIES})
-link_directories(${wxWidgets_LIBRARY_DIRS})
 

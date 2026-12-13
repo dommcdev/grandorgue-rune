@@ -111,7 +111,7 @@ void GOGUILabel::Init(
   std::optional<GOGUILayoutEngine::GridType> gridType) {
   GOGUIControl::Init(cfg, group);
 
-  m_TextColor = wxColour(0x00, 0x00, 0x00);
+  m_TextColor = GOLogicalColour(0x00, 0x00, 0x00);
   m_Text = name;
   m_GridType = gridType;
   m_GridColN = x_pos;
@@ -121,7 +121,7 @@ void GOGUILabel::Init(
   // In a grid the position is set by Layout(): wxDefaultPosition means "not
   // set"
   m_BoundingRect.SetPosition(
-    gridType ? wxDefaultPosition : wxPoint(x_pos, y_pos));
+    gridType ? wxPoint(wxDefaultCoord, wxDefaultCoord) : wxPoint(x_pos, y_pos));
   InitFont(wxEmptyString, 7);
 }
 
@@ -345,5 +345,5 @@ void GOGUILabel::Draw(GODC &dc) {
 
 bool GOGUILabel::HandleMousePress(
   int x, int y, bool right, GOGUIMouseState &state) {
-  return m_BoundingRect.Contains(x, y) && m_Label && HandleMidiConfig(right);
+  return go_rect_contains(m_BoundingRect, x, y) && m_Label && HandleMidiConfig(right);
 }

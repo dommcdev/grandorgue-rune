@@ -34,3 +34,5 @@ CLAUDE.md
 .cproject
 .project
 .settings/
+# Rune interface
+/app/target/

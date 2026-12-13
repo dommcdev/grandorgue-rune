@@ -12,7 +12,6 @@
 #include "combinations/control/GODivisionalButtonControl.h"
 #include "config/GOConfig.h"
 #include "config/GOConfigReader.h"
-#include "gui/GOGuiOrgan.h"
 
 #include "GOCoupler.h"
 #include "GOOrganModel.h"

@@ -8,6 +8,8 @@
 #ifndef GOGUIPANEL_H
 #define GOGUIPANEL_H
 
+#include <functional>
+
 #include <wx/gdicmn.h>
 #include <wx/string.h>
 
@@ -20,14 +22,12 @@ class GOButtonControl;
 class GOConfigReader;
 class GOConfigWriter;
 class GODC;
-class GODocumentBase;
 class GOGuiImageCache;
 class GOGUIControl;
 class GOGUIDisplayMetrics;
 class GOGUILayoutEngine;
 class GOGUIMouseState;
-class GOGUIPanelView;
-class GOGUIPanelWidget;
+class GOMidiObject;
 class GOOrganController;
 
 #define GOBitmapPrefix "../GO:"
@@ -64,7 +64,10 @@ protected:
   wxString m_GroupName;
   GOGUIDisplayMetrics *o_metrics;
   GOGUILayoutEngine *o_layout;
-  GOGUIPanelView *p_view;
+  /** Called when a control's state changes and it must be redrawn */
+  std::function<void(GOGUIPanel &, GOGUIControl &)> f_OnControlChanged;
+  /** The MIDI object a right click asked to configure, until taken */
+  GOMidiObject *p_MidiConfigRequest = nullptr;
   bool m_InitialOpenWindow;
 
   void LoadControl(GOGUIControl *control, GOConfigReader &cfg, wxString group);
@@ -98,16 +101,22 @@ public:
   void Load(GOConfigReader &cfg, const wxString &group) override;
   void Layout();
 
-  GOGUIPanelView *GetView() const { return p_view; }
-  void SetView(GOGUIPanelView *view) { p_view = view; }
-  GODocumentBase *GetDocument() const;
+  /** Sets what is called when a control must be redrawn after a change. */
+  void SetOnControlChanged(
+    std::function<void(GOGUIPanel &, GOGUIControl &)> fOnControlChanged) {
+    f_OnControlChanged = std::move(fOnControlChanged);
+  }
+  unsigned GetControlCount() const { return m_controls.size(); }
+  GOGUIControl *GetControl(unsigned index) { return m_controls[index]; }
+  /** Records that a right click asked to configure the MIDI of pObject */
+  void RequestMidiConfig(GOMidiObject *pObject) { p_MidiConfigRequest = pObject; }
+  /** @return the MIDI object a right click asked to configure, and forgets it */
+  GOMidiObject *TakeMidiConfigRequest();
 
   GOOrganController *GetOrganFile();
   const wxString &GetName();
   const wxString &GetGroupName();
 
-  // gets the current size info of the window
-  virtual void CaptureSizeInfo(const wxTopLevelWindow &win) override;
 
   void AddEvent(GOGUIControl *control);
   void AddControl(GOGUIControl *control);
@@ -115,8 +124,8 @@ public:
   GOGUILayoutEngine *GetLayoutEngine();
   void PrepareDraw(double scale, GOBitmap *background);
   void Draw(GODC &dc);
-  const wxImage *GetWoodImage(unsigned woodImageNumber) const;
-  const wxImage *LoadImage(const wxString &filename, const wxString &maskname);
+  const GOImage *GetWoodImage(unsigned woodImageNumber) const;
+  const GOImage *LoadImage(const wxString &filename, const wxString &maskname);
   void HandleKey(int key);
   void HandleMousePress(int x, int y, bool right);
   void HandleMouseRelease(bool right);

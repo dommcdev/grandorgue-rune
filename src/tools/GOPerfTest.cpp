@@ -9,7 +9,6 @@
 
 #include <wx/app.h>
 #include <wx/filename.h>
-#include <wx/image.h>
 #include <wx/stopwatch.h>
 
 #include "config/GOConfig.h"
@@ -203,11 +202,6 @@ bool GOPerfTestApp::OnInit() {
   wxLog *logger = new wxLogStream(&std::cout);
   wxLog::SetActiveTarget(logger);
   wxLog::SetLogLevel(wxLOG_Status);
-  wxImage::AddHandler(new wxJPEGHandler);
-  wxImage::AddHandler(new wxGIFHandler);
-  wxImage::AddHandler(new wxPNGHandler);
-  wxImage::AddHandler(new wxBMPHandler);
-  wxImage::AddHandler(new wxICOHandler);
 
   if (argc > 2) {
     wxLogError(wxT("Usage: perftest [test-data-directory]"));
