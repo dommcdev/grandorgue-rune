@@ -22,6 +22,7 @@
 #include "files/GOStdFileName.h"
 #include "gui/GOGuiOrgan.h"
 #include "gui/panels/GOGUIPanel.h"
+#include "combinations/model/GOCombinationElement.h"
 #include "loader/cache/GOCacheCleaner.h"
 #include "midi/GOMidiSystem.h"
 #include "midi/events/GOMidiEvent.h"
@@ -319,6 +320,10 @@ void GOBridge::Flush() {
       }
     m_DirtyControls.clear();
   }
+  if (m_IsStopsDirty) {
+    m_IsStopsDirty = false;
+    Emit({{"type", "stops"}});
+  }
   if (m_IsStateDirty) {
     m_IsStateDirty = false;
 
@@ -326,6 +331,13 @@ void GOBridge::Flush() {
 
     state["type"] = "state";
     Emit(std::move(state));
+  }
+}
+
+void GOBridge::ControlChanged(GOControl *pControl) {
+  if (!m_IsStopsDirty && dynamic_cast<GOCombinationElement *>(pControl)) {
+    m_IsStopsDirty = true;
+    ScheduleFlush();
   }
 }
 
@@ -462,6 +474,7 @@ void GOBridge::CloseOrgan() {
       p_MeterOrgan = nullptr;
     }
     p_controller->SetModificationListener(nullptr);
+    p_controller->UnRegisterControlChangedHandler(this);
     p_controller = nullptr;
     m_DirtyControls.clear();
     mo_organ->CloseOrgan();
@@ -478,8 +491,10 @@ void GOBridge::LoadOrgan(const GOOrgan &organ, const wxString &cmb) {
 
     p_MeterOrgan = nullptr;
   }
-  if (p_controller)
+  if (p_controller) {
     p_controller->SetModificationListener(nullptr);
+    p_controller->UnRegisterControlChangedHandler(this);
+  }
   p_controller = nullptr;
   m_DirtyControls.clear();
   m_IsCancelled = false;
@@ -506,6 +521,7 @@ void GOBridge::LoadOrgan(const GOOrgan &organ, const wxString &cmb) {
   if (error.IsEmpty()) {
     p_controller = mo_organ->GetOrganController();
     p_controller->SetModificationListener(this);
+    p_controller->RegisterControlChangedHandler(this);
     {
       std::lock_guard<std::mutex> lock(m_MeterLock);
 

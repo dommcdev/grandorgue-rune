@@ -107,5 +107,9 @@ uint8_t *go_image(
   return result;
 }
 
+uint32_t go_midi_activity(GOEngine *engine) {
+  return engine->bridge.GetMidiEventCount();
+}
+
 void go_free(void *ptr) { free(ptr); }
 }

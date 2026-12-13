@@ -54,6 +54,8 @@ json go_bridge_settings_command(
   GOBridge &bridge, const std::string &cmd, const json &request, bool &found);
 json go_bridge_midi_command(
   GOBridge &bridge, const std::string &cmd, const json &request, bool &found);
+json go_bridge_stops_command(
+  GOBridge &bridge, const std::string &cmd, const json &request, bool &found);
 
 json GOBridge::BuildState() {
   GOConfig &config = *mo_config;
@@ -601,6 +603,8 @@ json GOBridge::Dispatch(const json &request) {
       answer = go_bridge_settings_command(*this, cmd, request, isFound);
       if (!isFound)
         answer = go_bridge_midi_command(*this, cmd, request, isFound);
+      if (!isFound)
+        answer = go_bridge_stops_command(*this, cmd, request, isFound);
       if (!isFound)
         answer = {{"error", "unknown command: " + cmd}};
     }

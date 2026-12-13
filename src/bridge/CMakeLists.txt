@@ -15,6 +15,7 @@ add_library(
   GOBridgeMidiLearn.cpp
   GOBridgePanels.cpp
   GOBridgeSettings.cpp
+  GOBridgeStops.cpp
 )
 target_include_directories(
   goengine

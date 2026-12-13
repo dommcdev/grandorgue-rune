@@ -25,6 +25,7 @@
 #include "loader/GOProgressMonitor.h"
 #include "midi/GOMidiListener.h"
 #include "midi/events/GOMidiCallback.h"
+#include "control/GOControlChangedHandler.h"
 #include "modification/GOModificationListener.h"
 #include "sound/interfaces/GOSoundCloseListener.h"
 
@@ -56,7 +57,8 @@ class GOBridge : private GOUiNotifier,
                  private GOSoundCloseListener,
                  private GOMidiCallback,
                  private GOProgressMonitor,
-                 private GOModificationListener {
+                 private GOModificationListener,
+                 private GOControlChangedHandler {
 public:
   using WakeFunction = void (*)(void *);
 
@@ -103,6 +105,7 @@ private:
 
   /* coalesced notifications, flushed once per pass of the event loop */
   bool m_IsStateDirty = false;
+  bool m_IsStopsDirty = false;
   bool m_IsFlushScheduled = false;
   std::map<unsigned, std::set<GOGUIControl *>> m_DirtyControls;
 
@@ -146,6 +149,9 @@ private:
 
   /* GOModificationListener */
   void OnIsModifiedChanged(bool modified) override;
+
+  /* GOControlChangedHandler: notices the stops changing */
+  void ControlChanged(GOControl *pControl) override;
 
   void OnControlChanged(GOGUIPanel &panel, GOGUIControl &control);
   void ScheduleFlush();

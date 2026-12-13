@@ -98,6 +98,12 @@ GO_ENGINE_API size_t go_meters(
 GO_ENGINE_API uint8_t *go_image(
   GOEngine *engine, uint32_t imageId, uint32_t *outWidth, uint32_t *outHeight);
 
+/**
+ * @return how many MIDI events have arrived since the engine started, read
+ *   without waiting for the engine thread (for an activity light)
+ */
+GO_ENGINE_API uint32_t go_midi_activity(GOEngine *engine);
+
 /** Frees a string or buffer the engine returned. */
 GO_ENGINE_API void go_free(void *ptr);
 
