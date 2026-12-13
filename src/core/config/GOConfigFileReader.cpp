@@ -1,6 +1,6 @@
 /*
  * Copyright 2006 Milan Digital Audio LLC
- * Copyright 2009-2023 GrandOrgue contributors (see AUTHORS)
+ * Copyright 2009-2026 GrandOrgue contributors (see AUTHORS)
  * License GPL-2.0 or later
  * (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html).
  */
@@ -23,9 +23,16 @@ GOConfigFileReader::~GOConfigFileReader() {}
 
 wxString GOConfigFileReader::GetHash() { return m_Hash; }
 
-const std::map<wxString, std::map<wxString, wxString>>
-  &GOConfigFileReader::GetContent() {
+const std::map<wxString, std::map<wxString, wxString>> &GOConfigFileReader::
+  GetContent() {
   return m_Entries;
+}
+
+void GOConfigFileReader::SetContent(
+  std::map<wxString, std::map<wxString, wxString>> &&content,
+  const wxString &hash) {
+  m_Entries = std::move(content);
+  m_Hash = hash;
 }
 
 wxString GOConfigFileReader::GetNextLine(

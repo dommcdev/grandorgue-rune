@@ -16,6 +16,7 @@
 #include "config/GOConfigFileReader.h"
 #include "files/GOOpenedFile.h"
 #include "files/GOStdFileName.h"
+#include "loader/hauptwerk/GOHauptwerkConverter.h"
 
 #include "GOFileStore.h"
 #include "GOLoaderFilename.h"
@@ -24,6 +25,44 @@
 #include "go_path.h"
 
 static const wxString WX_ORGAN = wxT("Organ");
+
+/** the maximal number of the conversion warnings shown in detail */
+static constexpr unsigned MAX_SHOWN_WARNINGS = 20;
+
+/**
+ * Converts a Hauptwerk organ definition file into the content of a GrandOrgue
+ * ODF. Throws a wxString if the file can't be converted.
+ * @param odfPath the absolute path of the Hauptwerk organ definition file
+ * @param outOdfIniFile receives the converted content and the hash of the file
+ */
+static void read_hauptwerk_odf(
+  const wxString &odfPath, GOConfigFileReader &outOdfIniFile) {
+  GOHauptwerkConverter converter;
+  std::string xml;
+  wxString hash;
+
+  GOHauptwerkConverter::readOdfFile(odfPath, xml, hash);
+  converter.Convert(xml, odfPath);
+
+  const std::vector<std::string> &warnings = converter.GetWarnings();
+
+  if (!warnings.empty()) {
+    const unsigned nWarnings = warnings.size();
+    wxString msg = wxString::Format(
+      _("%u problem(s) found while converting the Hauptwerk organ definition "
+        "'%s':"),
+      nWarnings,
+      odfPath);
+
+    for (unsigned i = 0; i < nWarnings && i < MAX_SHOWN_WARNINGS; i++)
+      msg += wxT("\n") + wxString::FromUTF8(warnings[i].c_str());
+    if (nWarnings > MAX_SHOWN_WARNINGS)
+      msg += wxString::Format(
+        _("\n... and %u more"), nWarnings - MAX_SHOWN_WARNINGS);
+    wxLogWarning(wxT("%s"), msg);
+  }
+  outOdfIniFile.SetContent(converter.GetContent(), hash);
+}
 
 GOOrganReader::GOOrganReader(
   GOConfig &config,
@@ -65,7 +104,13 @@ GOOrganReader::GOOrganReader(
 
   GOConfigFileReader odfIniFile;
 
-  if (!odfIniFile.Read(odfName.Open(fileStore).get()))
+  if (GOHauptwerkConverter::isHauptwerkOdfPath(organ.GetODFPath())) {
+    // a Hauptwerk organ definition is converted on the fly
+    if (!archiveID.IsEmpty())
+      throw wxString(
+        _("Hauptwerk organ definitions are not supported in organ packages"));
+    read_hauptwerk_odf(organ.GetODFPath(), odfIniFile);
+  } else if (!odfIniFile.Read(odfName.Open(fileStore).get()))
     throw wxString::Format(_("Unable to read '%s'"), odfName.GetPath());
 
   m_LoadedOrganInfo.odfHash = odfIniFile.GetHash();
@@ -89,8 +134,9 @@ GOOrganReader::GOOrganReader(
           m_LoadedOrganInfo.isCustomized = true;
         }
       } else {
-        if (fileStore.FindArchiveContaining(organ.GetODFPath())
-              ->containsFile(bundledSettingsPath)) {
+        if (
+          fileStore.FindArchiveContaining(organ.GetODFPath())
+            ->containsFile(bundledSettingsPath)) {
           effectiveSettingsPath = bundledSettingsPath;
           m_LoadedOrganInfo.isCustomized = true;
           canReadSettingsDirectly = false;

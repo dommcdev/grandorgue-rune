@@ -14,7 +14,9 @@ static wxString package_dlg_wildcard;
 
 const wxString &GOStdFileName::getOdfDlgWildcard() {
   if (odf_dlg_wildcard.IsEmpty())
-    odf_dlg_wildcard = _("Sample set definition files (*.organ)") + "|*.organ";
+    odf_dlg_wildcard
+      = _("Sample set definition files (*.organ, *.Organ_Hauptwerk_xml)")
+      + "|*.organ;*.Organ_Hauptwerk_xml;*.Organ.Hauptwerk.xml";
   return odf_dlg_wildcard;
 }
 
