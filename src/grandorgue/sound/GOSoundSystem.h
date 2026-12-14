@@ -83,6 +83,8 @@ public:
   bool IsOpen() const { return m_open; }
 
   wxString getState();
+  /** The latency the first output reports in ms, or -1 when unknown */
+  int GetActualLatency() const;
 
   void SetLogSoundErrorMessages(bool isVisible) { logSoundErrors = isVisible; }
 

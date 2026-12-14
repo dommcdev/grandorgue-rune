@@ -84,6 +84,7 @@ public:
 private:
   wxString m_InstanceName;
   std::filesystem::path m_ConfigFilePath;
+  bool m_IsConfigFileFound = false;
   wxString m_ResourceDir;
   std::vector<wxString> m_AudioGroups;
   GOPortsConfig m_SoundPortsConfig;
@@ -118,6 +119,9 @@ private:
 
 public:
   GOConfig(const std::string &instanceName, const std::string &confFilePath);
+
+  /** Whether Load() found a configuration file (false on the first run) */
+  bool IsConfigFileFound() const { return m_IsConfigFileFound; }
 
   GOSettingDirectory OrganSettingsPath;
   GOSettingDirectory OrganCachePath;

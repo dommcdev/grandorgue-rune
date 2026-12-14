@@ -505,6 +505,11 @@ json go_bridge_settings_command(
     }
     if (request.contains("latency"))
       device.SetDesiredLatenct(request["latency"].get<unsigned>());
+    // the device's own format, as a JACK server dictates it
+    if (request.contains("sampleRate"))
+      config.SampleRate(request["sampleRate"].get<unsigned>());
+    if (request.contains("samplesPerBuffer"))
+      config.SamplesPerBuffer(request["samplesPerBuffer"].get<unsigned>());
     restart_sound(bridge);
     answer = audio_json(config);
   } else if (cmd == "midiDevices") {

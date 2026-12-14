@@ -100,6 +100,10 @@ private:
   bool m_IsGuiOnly = false;
   bool m_IsMidiMonitor = false;
   std::atomic<uint32_t> m_MidiEventCount{0};
+  // MIDI events received per device id, for the activity light of each
+  // keyboard in the MIDI settings
+  std::mutex m_MidiActivityLock;
+  std::map<unsigned, uint32_t> m_MidiDeviceEventCounts;
   wxString m_SoundError;
   json m_StartupReasons = json::array();
 
@@ -199,6 +203,8 @@ public:
   bool IsMidiMonitor() const { return m_IsMidiMonitor; }
   void SetMidiMonitor(bool isOn) { m_IsMidiMonitor = isOn; }
   uint32_t GetMidiEventCount() const { return m_MidiEventCount; }
+  /** {"count": all events, "devices": {logical name: events}} */
+  json GetMidiActivity();
 
   bool EnsureSoundMidiOpen();
   void EnsureSoundMidiClosed();

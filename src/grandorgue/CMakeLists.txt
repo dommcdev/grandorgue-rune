@@ -195,6 +195,7 @@ sound/playing/GOSoundSamplerPool.cpp
 sound/playing/GOSoundStream.cpp
 sound/playing/GOSoundToneBalanceFilter.cpp
 sound/ports/GOSoundJackPort.cpp
+sound/ports/GOSoundJackServerInfo.cpp
 sound/ports/GOSoundPort.cpp
 sound/ports/GOSoundPortFactory.cpp
 sound/ports/GOSoundPortaudioPort.cpp

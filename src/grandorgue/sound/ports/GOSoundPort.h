@@ -37,6 +37,9 @@ public:
     GOSoundCallbackConnector &callbackConnector, const wxString &name);
   virtual ~GOSoundPort();
 
+  /** The latency the device reports in ms, or -1 when it doesn't say */
+  int GetActualLatency() const { return m_ActualLatency; }
+
   void Init(
     unsigned channels,
     unsigned sample_rate,

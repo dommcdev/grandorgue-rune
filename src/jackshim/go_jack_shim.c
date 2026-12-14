@@ -121,6 +121,7 @@ FORWARD(
   (c, name, type, flags))
 FORWARD(jack_nframes_t, jack_get_sample_rate, 0, (jack_client_t * c), (c))
 FORWARD(jack_time_t, jack_get_time, 0, (void), ())
+FORWARD(const char *, jack_get_version_string, "", (void), ())
 FORWARD_VOID(
   jack_on_shutdown,
   (jack_client_t * c, JackShutdownCallback cb, void *arg),

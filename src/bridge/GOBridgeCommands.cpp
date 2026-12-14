@@ -25,7 +25,9 @@
 #include "gui/panels/GOGUIPanel.h"
 #include "midi/GOMidiSystem.h"
 #include "midi/elements/GOMidiReceiver.h"
+#include "midi/ports/GOMidiPort.h"
 #include "sound/GOSoundSystem.h"
+#include "sound/ports/GOSoundJackServerInfo.h"
 #include "temperaments/GOTemperament.h"
 #include "temperaments/GOTemperamentList.h"
 
@@ -61,20 +63,33 @@ json GOBridge::BuildState() {
   GOConfig &config = *mo_config;
   json state;
 
+  const std::vector<GOAudioDeviceConfig> &audioDevices
+    = config.GetAudioDeviceConfig();
+  json activeInputs = json::array();
+
+  for (const GOMidiPort *pPort : mo_MidiSystem->GetInDevices())
+    if (pPort->IsActive())
+      activeInputs.push_back(to_utf8(pPort->GetName()));
   state["sound"] = {
     {"open", mo_SoundSystem->IsOpen()},
     {"error", to_utf8(m_SoundError)},
+    {"device",
+     audioDevices.empty() ? std::string()
+                          : to_utf8(audioDevices[0].GetLogicalName())},
     {"sampleRate", config.SampleRate()},
     {"samplesPerBuffer", config.SamplesPerBuffer()},
+    {"latencyMs", mo_SoundSystem->GetActualLatency()},
     {"channels", config.GetTotalAudioChannels()},
   };
   state["midi"] = {
-    {"hasActiveInput", mo_MidiSystem->HasActiveDevice()},
+    {"hasActiveInput", !activeInputs.empty()},
+    {"activeInputs", activeInputs},
     {"monitor", m_IsMidiMonitor},
   };
   state["transpose"] = config.Transpose();
   state["polyphonyLimit"] = config.PolyphonyLimit();
   state["startupReasons"] = m_StartupReasons;
+  state["firstRun"] = !config.IsConfigFileFound();
   state["busy"] = m_IsBusy.load();
 
   if (p_controller) {
@@ -503,9 +518,16 @@ json GOBridge::Dispatch(const json &request) {
        MarkStateDirty();
        return OK;
      }},
-    {"midiActivity",
+    {"midiActivity", [&](const json &) { return GetMidiActivity(); }},
+    {"jackServer",
      [&](const json &) {
-       return json{{"count", (unsigned)m_MidiEventCount}};
+       const GOSoundJackServerInfo info = GOSoundJackServerInfo::query();
+
+       return json{
+         {"available", info.isAvailable},
+         {"pipeWire", info.isPipeWire},
+         {"sampleRate", info.sampleRate},
+         {"samplesPerBuffer", info.samplesPerBuffer}};
      }},
 
     /* --- the panels --- */

@@ -615,8 +615,31 @@ void GOBridge::SetMidiLearn(std::unique_ptr<GOMidiLearn> oLearn) {
   mo_MidiLearn = std::move(oLearn);
 }
 
+json GOBridge::GetMidiActivity() {
+  std::map<unsigned, uint32_t> counts;
+  json devices = json::object();
+
+  {
+    std::lock_guard<std::mutex> lock(m_MidiActivityLock);
+
+    counts = m_MidiDeviceEventCounts;
+  }
+  for (const auto &[deviceId, nEvents] : counts) {
+    const wxString name
+      = mo_MidiSystem->GetMidiMap().GetDeviceLogicalNameById(deviceId);
+
+    devices[to_utf8(name)] = nEvents;
+  }
+  return {{"count", (unsigned)m_MidiEventCount}, {"devices", devices}};
+}
+
 void GOBridge::OnMidiEvent(const GOMidiEvent &event) {
   m_MidiEventCount++;
+  {
+    std::lock_guard<std::mutex> lock(m_MidiActivityLock);
+
+    m_MidiDeviceEventCounts[event.GetDevice()]++;
+  }
   if (m_IsMidiMonitor)
     Emit(
       {{"type", "midi"},

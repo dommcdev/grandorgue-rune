@@ -174,6 +174,12 @@ void GOSoundSystem::ResetMeters() { m_MeterResetGeneration++; }
 
 void GOSoundSystem::UpdateMeter() {}
 
+int GOSoundSystem::GetActualLatency() const {
+  return mp_SoundPorts.empty() || !mp_SoundPorts[0]
+    ? -1
+    : mp_SoundPorts[0]->GetActualLatency();
+}
+
 wxString GOSoundSystem::getState() {
   if (!mp_SoundPorts.size())
     return _("No sound output occurring");
