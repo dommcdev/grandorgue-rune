@@ -498,7 +498,7 @@ fn audio(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<(String, Vec<Row>)> {
                 layer,
                 "samplesPerBuffer",
                 "Buffer size",
-                "Smaller buffers respond faster but need a faster computer. With JACK (native), PipeWire is asked for this size; a JACK server keeps its own",
+                "Smaller buffers respond faster but need a faster computer. With JACK (native) it must equal the JACK server's buffer size (PipeWire's quantum)",
                 &buffers,
             ),
             latency_row,
@@ -1688,8 +1688,9 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                     .build(k),
             );
         }
+        // why the settings opened at start-up (the audio page shows the audio's current error instead)
         if let Some(reason) = s.es.startup_reasons.first() {
-            if reason.page == s.settings.section {
+            if reason.page == s.settings.section && reason.page != "audio" {
                 body = body.child(
                     Callout::new()
                         .description(reason.message.clone())

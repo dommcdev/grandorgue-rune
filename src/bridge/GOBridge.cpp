@@ -154,13 +154,14 @@ bool GOBridge::Init() {
 
   m_MidiListener.Register(mo_MidiSystem.get());
 
-  // As GOAppWindow::Init: open audio and MIDI, noting what needs attention
+  // As GOAppWindow::Init: open audio and MIDI, noting what needs attention.
+  // Audio errors are kept (m_SoundError, in the state) rather than shown in a
+  // message box each time the audio reopens: the interface shows them in the
+  // audio settings and the status bar for as long as the audio stays closed
   mo_SoundSystem->SetLogSoundErrorMessages(false);
 
   const bool isSoundOk = EnsureSoundMidiOpen();
 
-  m_SoundError = isSoundOk ? wxString() : mo_SoundSystem->getLastErrorMessage();
-  mo_SoundSystem->SetLogSoundErrorMessages(true);
   if (!isSoundOk)
     m_StartupReasons.push_back(
       {{"page", "audio"}, {"message", to_utf8(m_SoundError)}});
