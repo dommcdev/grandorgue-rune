@@ -6,13 +6,16 @@
 organ simulator, with a new interface drawn by
 [Rune](https://github.com/anomalyco/rune) in place of wxWidgets. The sound
 engine, organ formats, settings and organ library are GrandOrgue's own;
-GrandOrgue Rune reads the same configuration, so an existing library carries
-over.
+Rune saves plain-text INI settings in `~/.config/grandorgue-rune/grandorgue.conf`,
+data in `~/.local/share/grandorgue-rune/` and samples in `~/.cache/grandorgue-rune/`
+(respecting XDG overrides). To carry over a library, pass a **copy** of your old
+`GrandOrgueConfig` with `-c FILE` or `GO_CONFIG`. Rune reads compressed files
+and saves them as plain text, retaining their existing folder paths.
 
 - **One window, docked tabs.** Organ panels, the settings, the organ library,
   the stops, the MIDI objects and the log open as tabs that split side by side
   or one above the other, as in an editor. Any tab can move out into a window
-  of its own and back.
+  of its own and back. Use Panels to open organ panels, stops and MIDI assignments.
 - **What you need while playing, always in view.** Volume with level meters
   and clip lights, transpose, temperament and the combination memory sit in
   the toolbar, beside two lights that say whether sound and keyboards work;
@@ -21,7 +24,7 @@ over.
   General) show what people change; everything else waits under Advanced, and
   the search knows other words for things ("lag", "crackling", "RAM"). Pick an
   output from a short list (JACK is recommended when it is running and set to
-  match it), a speed (Fast, Balanced or Safe, in milliseconds), and the
+  match it), a speed (Fastest, Fast, Balanced or Safe, in milliseconds), and the
   keyboard for each manual by pressing one of its keys. Problems come with a
   button that fixes them.
 - **JACK without the fiddling.** On PipeWire, GrandOrgue asks for the speed
@@ -30,8 +33,9 @@ over.
   instead of refusing to start. It connects its outputs to the default output
   by itself, and keeps the screen awake while it is open (both can be turned
   off).
-- **First-run setup.** Three steps: where the sound goes, which keyboard plays
-  which manual, and a check that all three work. Run it again from the menu.
+- **First-run setup.** Choose your organs folder (default `~/Organs`),
+  audio output and keyboard, then check the setup. Change the folder later
+  in Settings → General. Run it again from the menu.
 - **Hauptwerk organs.** Unencrypted Hauptwerk organ definitions
   (`.Organ_Hauptwerk_xml`) open directly, converted as they load (a C++ port of
   [OdfEdit](https://github.com/GrandOrgue/OdfEdit)'s converter).

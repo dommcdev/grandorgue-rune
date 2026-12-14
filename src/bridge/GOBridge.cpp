@@ -135,8 +135,7 @@ bool GOBridge::Init() {
   const std::string configFile = m_options.value("config", std::string());
 
   m_IsGuiOnly = m_options.value("guiOnly", false);
-  // Before the configuration loads: it sets the XDG file layout, which puts
-  // the configuration in ~/.config/GrandOrgueConfig rather than ~
+  // Before the configuration loads: it sets wxStandardPaths' XDG file layout
   GOStdPath::InitLocaleDir();
   mo_config = std::make_unique<GOConfig>(
     instance.empty() ? std::string() : "-" + instance, configFile);
@@ -171,11 +170,7 @@ bool GOBridge::Init() {
       {{"page", "midi"},
        {"message", to_utf8(_("No active MIDI input devices"))}});
 
-  GOArchiveManager manager(*mo_config, mo_config->OrganCachePath());
-
-  manager.RegisterPackageDirectory(mo_config->GetPackageDirectory());
-  manager.RegisterPackageDirectory(mo_config->OrganPackagePath());
-  mo_config->AddOrgansFromArchives();
+  RegisterOrganPackages();
   mo_config->RemoveInvalidTmpOrgans();
 
   m_MidiListener.SetCallback(this);
@@ -184,6 +179,22 @@ bool GOBridge::Init() {
 
   cleaner.Cleanup();
   return true;
+}
+
+void GOBridge::RegisterOrganPackages() {
+  GOArchiveManager manager(*mo_config, mo_config->OrganCachePath());
+  const wxString organPath = mo_config->OrganPath();
+  const wxString packagePath = mo_config->OrganPackagePath();
+  const wxString dirs[] = {
+    mo_config->GetPackageDirectory(),
+    organPath,
+    packagePath != organPath ? packagePath : wxString(),
+  };
+
+  for (const wxString &dir : dirs)
+    if (!dir.IsEmpty() && wxFileName::DirExists(dir))
+      manager.RegisterPackageDirectory(dir);
+  mo_config->AddOrgansFromArchives();
 }
 
 void GOBridge::Shutdown() {

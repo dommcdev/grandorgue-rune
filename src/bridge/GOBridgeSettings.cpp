@@ -441,6 +441,8 @@ json go_bridge_settings_command(
           isReload |= e.effect == Effect::RELOAD;
         }
       }
+    if (values.contains("organPath") || values.contains("organPackagePath"))
+      bridge.RegisterOrganPackages();
     if (isSound)
       restart_sound(bridge);
     else

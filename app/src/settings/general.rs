@@ -26,13 +26,17 @@ fn startup(s: &State, k: &Kit, layer: &mut Vec<El>) -> Group {
                 rows::choice(s, k, layer, "loadLastFile", &load, 240.0),
                 "startup launch last organ load",
             ),
-            row_of(
-                k,
-                "Organs folder",
-                rows::path(s, k, "organPath", "Organs folder", true, &[]),
-                "folder directory path location",
-            ),
+            organs_folder(s, k),
         ],
+    )
+}
+
+pub fn organs_folder(s: &State, k: &Kit) -> super::Row {
+    row_of(
+        k,
+        "Organs folder",
+        rows::path(s, k, "organPath", "Organs folder", true, &[]),
+        "folder directory path location packages orgue",
     )
 }
 
@@ -102,14 +106,6 @@ fn metronome(s: &State, k: &Kit, layer: &mut Vec<El>) -> Group {
 }
 
 fn advanced(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<Group> {
-    let folder = |key: &'static str, label: &str, words: &str| {
-        row_of(
-            k,
-            label,
-            rows::path(s, k, key, label, true, &[]),
-            &format!("folder directory path {words}"),
-        )
-    };
     let presets: Vec<(Value, String)> = (0..=10)
         .map(|i| {
             (
@@ -123,23 +119,6 @@ fn advanced(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<Group> {
         })
         .collect();
     vec![
-        Group::new(
-            "Folders",
-            vec![
-                folder("organPackagePath", "Organ packages", "orgue"),
-                folder("organCachePath", "Sample cache", "cache"),
-                folder(
-                    "organSettingsPath",
-                    "Organ settings",
-                    "combinations voicing",
-                ),
-                folder("combinationsPath", "Combinations", "export"),
-                folder("exportImportPath", "Exported settings", "export import"),
-                folder("audioRecorderPath", "Audio recordings", "wav recorder"),
-                folder("midiRecorderPath", "MIDI recordings", "recorder"),
-                folder("midiPlayerPath", "MIDI files", "player"),
-            ],
-        ),
         Group::new(
             "Organs",
             vec![

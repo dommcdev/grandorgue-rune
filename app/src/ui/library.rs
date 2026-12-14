@@ -258,5 +258,5 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         .h_full()
         .fill(k.c.bg_base)
         .scroll(ScrollSpec::default())
-        .child(body)
+        .child(col().w_full().items_center().child(body))
 }

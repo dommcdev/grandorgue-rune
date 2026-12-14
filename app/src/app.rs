@@ -189,7 +189,6 @@ pub struct State {
     pub images_version: u32,
 
     pub ws: Workspace,
-    pub sidebar: bool,
     pub progress: Option<Progress>,
     pub log: Vec<LogEntry>,
     /// Warnings and errors since the log tab was last shown
@@ -204,8 +203,6 @@ pub struct State {
     pub midi_dialog: Option<MidiDialog>,
     /// The first-run setup, while it shows
     pub setup: Option<crate::setup::Setup>,
-    /// The sidebar shows GrandOrgue's own panels
-    pub sidebar_more: bool,
     /// The open submenu of the app menu
     pub submenu: Option<&'static str>,
     pub stops: Option<Value>,
@@ -242,7 +239,6 @@ impl State {
             requested_images: HashSet::new(),
             images_version: 0,
             ws: Workspace::new(Tab::Library),
-            sidebar: true,
             progress: None,
             log: Vec::new(),
             log_unseen: 0,
@@ -255,7 +251,6 @@ impl State {
             settings: SettingsUi::default(),
             midi_dialog: None,
             setup: None,
-            sidebar_more: false,
             submenu: None,
             stops: None,
             midi_objects: None,

@@ -15,8 +15,10 @@ GOSettingDirectory::GOSettingDirectory(
   GOSettingStore *store,
   const wxString &group,
   const wxString &name,
-  const wxString &defaultValue)
-  : GOSettingString(store, group, name, defaultValue) {}
+  const wxString &defaultValue,
+  bool isToCreate)
+  : GOSettingString(store, group, name, defaultValue),
+    m_IsToCreate(isToCreate) {}
 
 wxString GOSettingDirectory::Validate(const wxString &value) const {
   wxFileName file(!value.IsEmpty() ? value : GetDefaultValue());
@@ -25,7 +27,7 @@ wxString GOSettingDirectory::Validate(const wxString &value) const {
 
   const wxString newValue = file.GetFullPath();
 
-  if (!wxFileName::DirExists(newValue))
+  if (m_IsToCreate && !wxFileName::DirExists(newValue))
     go_create_directory(newValue);
   return newValue;
 }

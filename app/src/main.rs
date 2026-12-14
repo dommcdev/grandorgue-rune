@@ -33,10 +33,20 @@ fn poll(s: &mut State, now: f64, tx: &mut Tx) -> bool {
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
         println!("grandorgue {}", env!("CARGO_PKG_VERSION"));
         return;
+    }
+    // -c FILE / --config FILE, as GrandOrgue has: another settings file (also GO_CONFIG)
+    if let Some(i) = args.iter().position(|a| a == "-c" || a == "--config") {
+        let Some(file) = args.get(i + 1).filter(|f| !f.starts_with('-')) else {
+            eprintln!("Expected a settings file after {}", args[i]);
+            std::process::exit(2);
+        };
+        // SAFETY: no other thread runs yet.
+        unsafe { std::env::set_var("GO_CONFIG", file) };
+        args.drain(i..=i + 1);
     }
     // A development build runs from cargo's target directory: point the engine at the sounds
     // and packages in its build tree unless installed resources sit beside the program.

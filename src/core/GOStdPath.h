@@ -15,10 +15,17 @@ public:
   static void InitLocaleDir();
   static wxString GetBaseDir();
   static wxString GetResourceDir();
+  /** Where the settings file lives: ~/.config/grandorgue-rune on Linux */
   static wxString GetConfigDir();
   static wxString GetDocumentDir();
+  /** Where the program keeps its data: ~/.local/share/grandorgue-rune on Linux
+   */
   static wxString GetGrandOrgueDir();
   static wxString GetGrandOrgueSubDir(const wxString &subdir);
+  /** Where what can be made again goes: ~/.cache/grandorgue-rune on Linux */
+  static wxString GetCacheDir();
+  /** The organs folder suggested before the user chooses one: ~/Organs */
+  static wxString GetDefaultOrganDir();
 };
 
 #endif

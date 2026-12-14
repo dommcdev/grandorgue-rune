@@ -160,7 +160,7 @@ pub fn path(
         .variant(ButtonVariant::Ghost)
         .on_press(move |_: &mut State, tx: &mut Tx| {
             let start = std::path::PathBuf::from(&current);
-            let dir = if folder {
+            let dir = if folder && start.is_dir() {
                 Some(start.clone())
             } else {
                 start.parent().map(|p| p.to_path_buf())

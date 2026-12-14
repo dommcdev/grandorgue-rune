@@ -160,12 +160,27 @@ int main(int argc, char **argv) {
   go_engine_destroy(engine);
 
   // the configuration must have been saved in the XDG location
-  char configPath[sizeof(home) + 32];
+  char configPath[sizeof(home) + 48];
 
-  snprintf(configPath, sizeof(configPath), "%s/.config/GrandOrgueConfig", home);
-  if (access(configPath, F_OK) != 0) {
+  snprintf(
+    configPath,
+    sizeof(configPath),
+    "%s/.config/grandorgue-rune/grandorgue.conf",
+    home);
+  FILE *pConfig = fopen(configPath, "rb");
+
+  if (!pConfig) {
     fprintf(stderr, "no configuration was saved at %s\n", configPath);
     failures++;
+  } else {
+    // in plain text, not gzip
+    int first = fgetc(pConfig);
+
+    if (first == 0x1f) {
+      fprintf(stderr, "the configuration is compressed\n");
+      failures++;
+    }
+    fclose(pConfig);
   }
 
   char removeCommand[sizeof(home) + 16];

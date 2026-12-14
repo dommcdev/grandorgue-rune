@@ -1,6 +1,7 @@
-//! The bar across the top. On the left, the organ; in the middle, what an organist adjusts while
-//! playing (volume with its meters, transpose, temperament, combination memory); on the right,
-//! whether sound and keyboards work, each opening its settings, then panic and the settings.
+//! The bar across the top. On the left, the organ and its panels; in the middle, what an organist
+//! adjusts while playing (volume with its meters, transpose, temperament, combination memory); on
+//! the right, new warnings, whether sound and keyboards work, each opening its settings, then
+//! panic and the settings.
 //! Groups are told apart by space alone; labels are words only where an icon wouldn't do.
 
 use rune::{col, el, row, text, Color, Cx, El, Tx};
@@ -200,13 +201,117 @@ fn app_menu(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     .item(item("Set up GrandOrgue…", &icons::SLIDERS, |s, _| {
         crate::setup::open(s)
     }))
-    .item(item("Log", &icons::LOG, |s, tx| s.open_tab(Tab::Log, tx)))
+    .item({
+        let log = item("Log", &icons::LOG, |s, tx| s.open_tab(Tab::Log, tx));
+        if s.log_unseen > 0 {
+            log.badge(s.log_unseen.to_string())
+        } else {
+            log
+        }
+    })
     .item(item("About GrandOrgue", &icons::INFO, |s, _| {
         s.dialog = Some(Dialog::About)
     }))
     .separator()
     .item(item("Quit", &icons::CLOSE, |s, tx| s.request(Then::Quit, tx)).shortcut("Ctrl+Q"))
     .build(k, layer)
+}
+
+/// The panels GrandOrgue adds to every organ.
+const BUILT_IN: &[&str] = &[
+    "Coupler manuals and volume",
+    "Metronome",
+    "Crescendo Pedal",
+    "Divisionals",
+    "Generals",
+    "Combination Setter",
+    "Master Controls",
+    "Recorder / Player",
+];
+
+fn is_built_in(name: &str) -> bool {
+    BUILT_IN.contains(&name) || name.starts_with("Coupler ")
+}
+
+/// A menu of what can show in a tab: the organ's own panels, under the names of the organ's
+/// groups if it has any, GrandOrgue's panels in a submenu, then the stops and the MIDI
+/// assignments. Those showing are checked.
+fn panels_menu(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
+    let organ = s.es.organ.as_ref()?;
+    let trigger = Button::new("Panels")
+        .variant(ButtonVariant::Ghost)
+        .trailing(style::glyph(&icons::CHEVRON_DOWN, 14.0, k.c.icon_muted))
+        .help("Show a panel")
+        .on_press(|s: &mut State| {
+            s.menu_open = if s.menu_open == Some("panels") {
+                None
+            } else {
+                Some("panels")
+            };
+            s.submenu = None;
+        })
+        .build(k)
+        .key("panels-menu");
+    let visible = s.ws.visible_tabs();
+    let tab_item = |tab: Tab, label: String| {
+        MenuItem::new(label)
+            .checked(visible.contains(&tab))
+            .on_select_tx(move |s: &mut State, tx: &mut Tx| {
+                close_menus(s);
+                s.open_tab(tab.clone(), tx);
+            })
+    };
+
+    let mut own = Vec::new();
+    let mut grouped: Vec<(String, Vec<MenuItem>)> = Vec::new();
+    let mut built_in = Vec::new();
+    for (i, p) in organ.panels.iter().enumerate() {
+        let name = if p.name.is_empty() {
+            format!("Panel {}", i + 1)
+        } else {
+            p.name.clone()
+        };
+        let item = tab_item(Tab::Panel(i), name);
+        if i > 0 && is_built_in(&p.name) {
+            built_in.push(entry(item));
+        } else if !p.group.is_empty() {
+            match grouped.iter_mut().find(|(g, _)| *g == p.group) {
+                Some((_, items)) => items.push(item),
+                None => grouped.push((p.group.clone(), vec![item])),
+            }
+        } else {
+            own.push(item);
+        }
+    }
+    let mut menu = Menu::new("panels-menu-list")
+        .trigger(trigger)
+        .open(s.menu_open == Some("panels"))
+        .min_width(240.0)
+        .on_close(close_menus);
+    for item in own {
+        menu = menu.item(item);
+    }
+    for (group, items) in grouped {
+        menu = menu.group_label(group);
+        for item in items {
+            menu = menu.item(item);
+        }
+    }
+    if !built_in.is_empty() {
+        menu = menu.separator().item(
+            MenuItem::new("More panels")
+                .submenu(built_in, s.submenu == Some("more-panels"))
+                .on_submenu(|s: &mut State, open: bool| {
+                    s.submenu = if open { Some("more-panels") } else { None };
+                }),
+        );
+    }
+    Some(
+        menu.separator()
+            .item(tab_item(Tab::Stops, "Stops".into()))
+            .item(tab_item(Tab::MidiObjects, "MIDI assignments".into()))
+            .build(k, layer),
+    )
 }
 
 /// The organ's name, opening a menu of recent organs.
@@ -449,6 +554,32 @@ fn status(k: &Kit, key: &str, light: El, label: El, help: String, section: &'sta
         .child(label)
 }
 
+/// Warnings and errors not seen yet, opening the log; nothing when there are none.
+fn log_status(s: &State, k: &Kit) -> Option<El> {
+    let n = s.log_unseen;
+    (n > 0).then(|| {
+        row()
+            .key("status-log")
+            .h(30.0)
+            .px(10.0)
+            .gap(6.0)
+            .center_y()
+            .radius(8.0)
+            .hover_fill(k.c.hover)
+            .press_fill(k.c.pressed)
+            .role("button")
+            .focusable(true)
+            .help(if n == 1 {
+                "A new warning. Click to see the log.".to_owned()
+            } else {
+                format!("{n} new warnings. Click to see the log.")
+            })
+            .on_press(|s: &mut State, tx: &mut Tx| s.open_tab(Tab::Log, tx))
+            .child(style::glyph(&icons::WARNING, 15.0, k.c.warning.icon))
+            .child(text(n.to_string()).font(k.ty.ui).color(k.c.text_base))
+    })
+}
+
 /// Whether the organ is heard: the output and how quickly it answers.
 fn audio_status(s: &State, k: &Kit) -> El {
     let sound = &s.es.sound;
@@ -522,12 +653,6 @@ fn midi_status(s: &State, k: &Kit) -> El {
 
 pub fn view(s: &State, cx: &mut Cx<State>, layer: &mut Vec<El>) -> El {
     let k = style::kit(cx.system_dark());
-    let sidebar = IconButton::new(&icons::SIDEBAR)
-        .variant(IconButtonVariant::GhostMuted)
-        .help("Sidebar (Ctrl+B)")
-        .pressed(s.sidebar)
-        .on_press(|s: &mut State| s.sidebar = !s.sidebar)
-        .build(k);
     let panic = IconButton::new(&icons::PANIC)
         .variant(IconButtonVariant::GhostMuted)
         .help("Panic: stop every sound (Esc)")
@@ -543,9 +668,9 @@ pub fn view(s: &State, cx: &mut Cx<State>, layer: &mut Vec<El>) -> El {
         .gap(2.0)
         .center_y()
         .pl(8.0)
-        .child(sidebar)
         .child(app_menu(s, k, layer))
-        .child(organ_switcher(s, k, layer));
+        .child(organ_switcher(s, k, layer))
+        .children(panels_menu(s, k, layer));
 
     // what fits: the volume always, then the rest as the window widens
     let width = cx.layout_size("toolbar").map_or(1400.0, |z| z[0]);
@@ -563,6 +688,7 @@ pub fn view(s: &State, cx: &mut Cx<State>, layer: &mut Vec<El>) -> El {
         .gap(2.0)
         .center_y()
         .pr(8.0)
+        .children(log_status(s, k))
         .child(audio_status(s, k))
         .child(midi_status(s, k))
         .child(el().w(8.0))

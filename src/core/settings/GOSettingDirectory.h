@@ -11,6 +11,11 @@
 #include "settings/GOSettingString.h"
 
 class GOSettingDirectory : public GOSettingString {
+private:
+  // whether a folder that doesn't exist is made (the program's own folders),
+  // or left for the user to make (one the user chooses, as the organs folder)
+  bool m_IsToCreate;
+
 protected:
   wxString Validate(const wxString &value) const override;
 
@@ -19,7 +24,8 @@ public:
     GOSettingStore *store,
     const wxString &group,
     const wxString &name,
-    const wxString &defaultValue);
+    const wxString &defaultValue,
+    bool isToCreate = true);
 };
 
 #endif

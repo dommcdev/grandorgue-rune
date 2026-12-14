@@ -1,12 +1,11 @@
-//! The main window: the toolbar, the sidebar, the tab workspace and the status bar, with the
-//! loading card, dialogs and notices over them.
+//! The main window: the toolbar over the tab workspace, with the loading card, dialogs and
+//! notices over them.
 
 pub mod dialogs;
 pub mod library;
 pub mod log_view;
 pub mod midi_objects;
 pub mod panel_view;
-pub mod sidebar;
 pub mod stops_view;
 pub mod style;
 pub mod toolbar;
@@ -46,11 +45,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
 
     let toolbar = toolbar::view(s, cx, &mut layer);
     let workspace = workspace_view::view(s, cx, &mut layer);
-    let mut middle = row().key("middle").w_full().grow(1.0).min_h(0.0);
-    if s.sidebar {
-        middle = middle.child(sidebar::view(s, cx));
-    }
-    middle = middle.child(
+    let middle = row().key("middle").w_full().grow(1.0).min_h(0.0).child(
         el().key("workspace")
             .grow(1.0)
             .h_full()
@@ -181,10 +176,6 @@ pub fn on_key(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
             }
             _ if event.is_command(',') => {
                 crate::settings::open(s, "general", tx);
-                true
-            }
-            _ if event.is_command('b') => {
-                s.sidebar = !s.sidebar;
                 true
             }
             _ if event.is_command('q') => {

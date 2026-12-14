@@ -25,6 +25,7 @@ pub use midi::{on_learn_event, stop_learning, Manual};
 
 /// The parts of the Audio and MIDI pages the first-run setup shows.
 pub mod essentials {
+    pub use super::general::organs_folder;
     pub use super::audio::essentials as audio;
     pub use super::midi::essentials as midi;
 }
@@ -144,6 +145,7 @@ impl SettingsUi {
 
 /// Opens the settings at a page ("audio", "midi", "sound", "general").
 pub fn open(s: &mut State, section: &str, tx: &mut Tx) {
+    s.settings.filter = TextEdit::new("");
     s.settings.section = section.into();
     s.settings.loaded = false;
     s.open_tab(Tab::Settings, tx);
@@ -209,14 +211,19 @@ pub fn set_many(s: &mut State, values: Value) {
 
 /// Changes one setting.
 pub fn set(s: &mut State, key: &str, value: Value) {
-    set_many(s, json!({ key: value }));
+    if key == "organPath" {
+        set_many(s, json!({"organPath": value, "organPackagePath": value}));
+        s.refresh_organs();
+    } else {
+        set_many(s, json!({ key: value }));
+    }
 }
 
 /// Reads which keyboards sent MIDI since the last look, while the MIDI page or the setup shows
 /// them. Returns whether a light changed.
 pub fn poll_midi(s: &mut State, now: f64, tx: &mut Tx) -> bool {
     let showing = (s.ws.visible_tabs().contains(&Tab::Settings) && s.settings.section == "midi")
-        || s.setup.as_ref().is_some_and(|setup| setup.step == 1);
+        || s.setup.as_ref().is_some_and(|setup| setup.step == 2);
     if !showing || s.engine.is_none() {
         return false;
     }
@@ -419,7 +426,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         .h_full()
         .min_w(0.0)
         .scroll(ScrollSpec::default())
-        .child(body);
+        .child(col().w_full().items_center().child(body));
     rune_kit::root(
         el().key("settings")
             .w_full()

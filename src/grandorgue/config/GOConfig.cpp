@@ -13,7 +13,6 @@
 #include <wx/filename.h>
 #include <wx/intl.h>
 #include <wx/log.h>
-#include <wx/stdpaths.h>
 #include <wx/thread.h>
 
 #include "archive/GOArchiveFile.h"
@@ -360,8 +359,9 @@ GOConfig::GOConfig(
     IsToCheckMidiOnStart(this, MIDI_IN, wxT("IsToCheckMidiOnStart"), true),
     MidiRecorderOutputDevice(
       this, MIDI_OUT, wxT("MIDIRecorderDevice"), wxEmptyString),
-    OrganPath(this, GENERAL, wxT("OrganPath"), wxEmptyString),
-    OrganPackagePath(this, GENERAL, wxT("OrganPackagePath"), wxEmptyString),
+    OrganPath(this, GENERAL, wxT("OrganPath"), wxEmptyString, false),
+    OrganPackagePath(
+      this, GENERAL, wxT("OrganPackagePath"), wxEmptyString, false),
     OrganCombinationsPath(this, GENERAL, wxT("CmbYamlPath"), wxEmptyString),
     ExportImportPath(this, GENERAL, wxT("CMBPath"), wxEmptyString),
     AudioRecorderPath(this, GENERAL, wxT("AudioRecorder"), wxEmptyString),
@@ -504,11 +504,11 @@ static wxString get_initial_midi_group(unsigned index) {
   return wxString::Format(WX_MIDI_INITIAL_FMT, index + 1);
 }
 
-static const std::string CONFIG_FILE_NAME("GrandOrgueConfig");
-
+/* grandorgue.conf, or grandorgue-<instance>.conf, in plain text */
 static std::filesystem::path make_config_filename(
   const std::string &baseDir, const std::string &instanceName) {
-  return std::filesystem::path(baseDir) / (CONFIG_FILE_NAME + instanceName);
+  return std::filesystem::path(baseDir)
+    / ("grandorgue" + instanceName + ".conf");
 }
 
 // Unability to read the config file is one of intended behavior
@@ -529,20 +529,12 @@ void GOConfig::Load() {
 
     GOConfigFileReader cfgFileReader;
 
-    if (m_ConfigFilePath.empty()) { // default config file
+    if (m_ConfigFilePath.empty())
       m_ConfigFilePath = make_config_filename(
         GOStdPath::GetConfigDir().ToStdString(), m_InstanceName.ToStdString());
 
-      m_IsConfigFileFound
-        = try_to_read_config_file(m_ConfigFilePath, cfgFileReader)
-        || try_to_read_config_file(
-            make_config_filename(
-              wxStandardPaths::Get().GetUserDataDir().ToStdString(),
-              m_InstanceName.ToStdString()),
-            cfgFileReader);
-    } else // user-provided config file name
-      m_IsConfigFileFound
-        = try_to_read_config_file(m_ConfigFilePath, cfgFileReader);
+    m_IsConfigFileFound
+      = try_to_read_config_file(m_ConfigFilePath, cfgFileReader);
 
     GOConfigReaderDB cfg_db;
 
@@ -716,23 +708,26 @@ void GOConfig::LoadDefaults() {
   }
   m_ResourceDir = GOStdPath::GetResourceDir();
 
-  OrganPath.SetDefaultValue(GOStdPath::GetGrandOrgueSubDir(_("Organs")));
-  OrganPackagePath.SetDefaultValue(
-    GOStdPath::GetGrandOrgueSubDir(_("Organ packages")));
+  // the organs folder is the user's; everything else is the program's data,
+  // with the sample cache (which can be made again) among the caches
+  OrganPath.SetDefaultValue(GOStdPath::GetDefaultOrganDir());
+  // packages are organs too: they go in the organs folder by default
+  OrganPackagePath.SetDefaultValue(GOStdPath::GetDefaultOrganDir());
   OrganCachePath.SetDefaultValue(
-    GOStdPath::GetGrandOrgueSubDir(wxT("Cache") + m_InstanceName));
+    GOStdPath::GetCacheDir() + wxFILE_SEP_PATH + wxT("samples")
+    + m_InstanceName);
   OrganSettingsPath.SetDefaultValue(
-    GOStdPath::GetGrandOrgueSubDir(wxT("Data") + m_InstanceName));
+    GOStdPath::GetGrandOrgueSubDir(wxT("organ-settings") + m_InstanceName));
   OrganCombinationsPath.SetDefaultValue(
-    GOStdPath::GetGrandOrgueSubDir(_("Combinations")));
+    GOStdPath::GetGrandOrgueSubDir(wxT("combinations")));
   ExportImportPath.SetDefaultValue(
-    GOStdPath::GetGrandOrgueSubDir(_("Settings")));
+    GOStdPath::GetGrandOrgueSubDir(wxT("exports")));
   AudioRecorderPath.SetDefaultValue(
-    GOStdPath::GetGrandOrgueSubDir(_("Audio recordings")));
+    GOStdPath::GetGrandOrgueSubDir(wxT("recordings")));
   MidiRecorderPath.SetDefaultValue(
-    GOStdPath::GetGrandOrgueSubDir(_("MIDI recordings")));
+    GOStdPath::GetGrandOrgueSubDir(wxT("recordings")));
   MidiPlayerPath.SetDefaultValue(
-    GOStdPath::GetGrandOrgueSubDir(_("MIDI recordings")));
+    GOStdPath::GetGrandOrgueSubDir(wxT("recordings")));
 }
 
 int GOConfig::GetLanguageId() const {
@@ -920,7 +915,7 @@ void GOConfig::Flush() {
     wxLogError(_("Could not write to '%s'"), tmp_name.c_str());
     return;
   }
-  if (!cfg_file.Save(tmp_name)) {
+  if (!cfg_file.Save(tmp_name, false)) {
     wxLogError(_("Could not write to '%s'"), tmp_name.c_str());
     return;
   }

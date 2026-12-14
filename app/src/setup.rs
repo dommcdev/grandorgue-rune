@@ -1,4 +1,4 @@
-//! The first-run setup, three short steps: where the sound goes, which keyboard plays which
+//! The first-run setup, four steps: the organs folder, audio, which keyboard plays which
 //! manual, and a check that everything works. It shows the same choices as the Audio and MIDI
 //! settings, and can be run again from the menu.
 
@@ -10,15 +10,24 @@ use crate::settings::{self, essentials};
 use crate::ui::style;
 use crate::workspace::Tab;
 
-const STEPS: [&str; 3] = ["Choose where the sound goes", "Connect your keyboard", "Ready to play"];
+const STEPS: [&str; 4] = [
+    "Choose your organs folder",
+    "Choose where the sound goes",
+    "Connect your keyboard",
+    "Ready to play",
+];
 
 pub struct Setup {
     pub step: usize,
+    error: Option<String>,
 }
 
 /// Opens the setup at its first step.
 pub fn open(s: &mut State) {
-    s.setup = Some(Setup { step: 0 });
+    s.setup = Some(Setup {
+        step: 0,
+        error: None,
+    });
     shown(s);
 }
 
@@ -28,13 +37,13 @@ fn shown(s: &mut State) {
         s.settings.reload(&e);
     }
     match s.setup.as_ref().map(|x| x.step) {
-        Some(0) => {
+        Some(1) => {
             if s.settings.devices.is_none() {
                 settings::refresh_devices(s);
             }
             settings::refresh_jack(s);
         }
-        Some(1) => {
+        Some(2) => {
             settings::refresh_midi(s);
             settings::refresh_manuals(s);
         }
@@ -45,6 +54,7 @@ fn shown(s: &mut State) {
 fn go(s: &mut State, step: usize) {
     settings::stop_learning(s);
     if let Some(setup) = &mut s.setup {
+        setup.error = None;
         setup.step = step;
     }
     shown(s);
@@ -135,7 +145,13 @@ pub fn view(s: &State, cx: &mut Cx<State>, layer: &mut Vec<El>) {
     let step = setup.step.min(STEPS.len() - 1);
 
     let body = match step {
-        0 => {
+        0 => col()
+            .w_full()
+            .gap(16.0)
+            .child(style::rows_box(k, vec![essentials::organs_folder(s, k).el]))
+            .children(setup.error.as_ref().map(|e| text(e.clone()).font(k.ty.ui).color(k.c.danger.icon).wrap()))
+            .child(style::hint(k, "GrandOrgue looks here when you open an organ and adds .orgue packages in this folder to your library.")),
+        1 => {
             let (notices, groups) = essentials::audio(s, k, layer);
             let mut c = col().w_full().gap(16.0);
             for n in notices {
@@ -143,7 +159,7 @@ pub fn view(s: &State, cx: &mut Cx<State>, layer: &mut Vec<El>) {
             }
             c.child(settings::groups_view(k, groups))
         }
-        1 => settings::groups_view(k, essentials::midi(s, k)),
+        2 => settings::groups_view(k, essentials::midi(s, k)),
         _ => ready(s, k),
     };
 
@@ -165,8 +181,20 @@ pub fn view(s: &State, cx: &mut Cx<State>, layer: &mut Vec<El>) {
     footer = footer.child(if step + 1 < STEPS.len() {
         Button::new("Next")
             .variant(ButtonVariant::Submit)
-            .on_press(move |s: &mut State| go(s, step + 1))
+            .on_press(move |s: &mut State| {
+                if step == 0 {
+                    let folder = s.settings.get("organPath").as_str().unwrap_or_default();
+                    if let Err(err) = std::fs::create_dir_all(folder) {
+                        if let Some(setup) = &mut s.setup {
+                            setup.error = Some(format!("Choose another folder: {err}"));
+                        }
+                        return;
+                    }
+                }
+                go(s, step + 1);
+            })
             .build(k)
+            .key("setup-next")
     } else if s.es.organ.is_none() {
         Button::new("Open the organ library")
             .variant(ButtonVariant::Submit)
@@ -183,15 +211,15 @@ pub fn view(s: &State, cx: &mut Cx<State>, layer: &mut Vec<El>) {
     });
 
     KitDialog::new("setup", STEPS[step])
-    .open(true)
-    .modal(true)
-    .body_padded(true)
-    .body_scrollable(true)
-    .width(640.0)
-    .height(620.0)
-    .description(format!("Setup, step {} of {}", step + 1, STEPS.len()))
-    .child(body)
-    .footer(footer)
-    .on_close(|s: &mut State| close(s))
-    .build(k, layer);
+        .open(true)
+        .modal(true)
+        .body_padded(true)
+        .body_scrollable(true)
+        .width(640.0)
+        .height(if step == 0 { 280.0 } else { 620.0 })
+        .description(format!("Setup, step {} of {}", step + 1, STEPS.len()))
+        .child(body)
+        .footer(footer)
+        .on_close(|s: &mut State| close(s))
+        .build(k, layer);
 }

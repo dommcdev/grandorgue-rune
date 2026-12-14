@@ -45,16 +45,54 @@ wxString GOStdPath::GetResourceDir() {
   return dir;
 }
 
+#if defined(__WXMSW__) || defined(__WXMAC__)
+
 wxString GOStdPath::GetConfigDir() {
   return wxStandardPaths::Get().GetUserConfigDir();
 }
 
-wxString GOStdPath::GetDocumentDir() {
-  return wxStandardPaths::Get().GetDocumentsDir();
+wxString GOStdPath::GetGrandOrgueDir() {
+  return GetDocumentDir() + wxFileName::GetPathSeparator() + _("GrandOrgue");
+}
+
+wxString GOStdPath::GetCacheDir() { return GetGrandOrgueSubDir(wxT("Cache")); }
+
+wxString GOStdPath::GetDefaultOrganDir() {
+  return GetGrandOrgueSubDir(_("Organs"));
+}
+
+#else
+
+/* The program's folder within an XDG base directory: the variable when set
+ * to an absolute path, else ~/fallback */
+static wxString xdg_dir(const wxString &variable, const wxString &fallback) {
+  wxString base;
+
+  if (!wxGetEnv(variable, &base) || !wxIsAbsolutePath(base))
+    base = wxGetHomeDir() + wxFILE_SEP_PATH + fallback;
+  return base + wxFILE_SEP_PATH + wxT("grandorgue-rune");
+}
+
+wxString GOStdPath::GetConfigDir() {
+  return xdg_dir(wxT("XDG_CONFIG_HOME"), wxT(".config"));
 }
 
 wxString GOStdPath::GetGrandOrgueDir() {
-  return GetDocumentDir() + wxFileName::GetPathSeparator() + _("GrandOrgue");
+  return xdg_dir(wxT("XDG_DATA_HOME"), wxT(".local/share"));
+}
+
+wxString GOStdPath::GetCacheDir() {
+  return xdg_dir(wxT("XDG_CACHE_HOME"), wxT(".cache"));
+}
+
+wxString GOStdPath::GetDefaultOrganDir() {
+  return wxGetHomeDir() + wxFILE_SEP_PATH + wxT("Organs");
+}
+
+#endif
+
+wxString GOStdPath::GetDocumentDir() {
+  return wxStandardPaths::Get().GetDocumentsDir();
 }
 
 wxString GOStdPath::GetGrandOrgueSubDir(const wxString &subdir) {

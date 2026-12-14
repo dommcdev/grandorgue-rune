@@ -218,6 +218,12 @@ public:
   /** Closes the organ without saving. */
   void CloseOrgan();
   bool UpdateCache();
+  /**
+   * Adds the organ packages (.orgue) in the program's resources, the organs
+   * folder and the packages folder to the organ list. Folders that don't
+   * exist are passed over.
+   */
+  void RegisterOrganPackages();
 
   /** Builds the overall state the "state" event and command carry. */
   json BuildState();
