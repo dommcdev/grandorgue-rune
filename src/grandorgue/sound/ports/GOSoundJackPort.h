@@ -38,9 +38,18 @@ private:
   jack_client_t *mp_JackClient = nullptr;
   std::vector<jack_port_t *> mp_JackOutPorts;
   // JACK is natively planar (one mono port per channel); this planar buffer
-  // is what GOSoundPort::AudioCallback() fills, then jackProcessCallback()
-  // copies each contiguous channel straight into its JACK port buffer
+  // of one engine period (samples per buffer) is what
+  // GOSoundPort::AudioCallback() fills
   GOSoundBufferPlanarManaged m_GoBuffer;
+  // JACK periods may differ from the engine's and change while playing
+  // (PipeWire changes its quantum as other clients come and go). The engine
+  // renders whole periods into this FIFO and each JACK period takes the
+  // frames it needs from its start, so it holds less than one engine period
+  // between JACK periods
+  GOSoundBufferPlanarManaged m_Fifo;
+  unsigned m_NFifoFrames = 0;
+  // PipeWire's libjack, whose quantum follows what its clients ask for
+  bool m_IsPipeWire = false;
   bool m_IsOpen = false;
   bool m_IsStarted = false;
 
@@ -50,6 +59,14 @@ private:
   static void jackShutdownCallback(void *pData);
 
   static wxString getName();
+
+  /**
+   * Renders engine periods into the FIFO until it holds at least nFrames.
+   * @return false when the engine asked to stop
+   */
+  bool EnsureFifoFrames(unsigned nFrames);
+  /** Drops the first nFrames of the FIFO, moving the rest to its start. */
+  void ConsumeFifoFrames(unsigned nFrames);
 
 public:
   void Open();

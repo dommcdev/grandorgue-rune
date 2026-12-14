@@ -9,6 +9,8 @@
 // compiled with mingw
 #include "GOSoundJackPort.h"
 
+#include <cstring>
+
 #include <wx/log.h>
 
 #include "config/GODeviceNamePattern.h"
@@ -25,6 +27,9 @@ GOSoundJackPort::~GOSoundJackPort() { Close(); }
 #if defined(GO_USE_JACK)
 
 #define MAX_CHANNELS_COUNT 64
+// The longest JACK period the port plays (JACK's own limit); longer ones are
+// silent
+#define MAX_JACK_FRAMES 8192
 
 static const jack_options_t JACK_OPTIONS = JackNullOption;
 static const char *CLIENT_NAME = "GrandOrgueAudio";
@@ -46,28 +51,56 @@ void GOSoundJackPort::jackLatencyCallback(
   }
 }
 
+bool GOSoundJackPort::EnsureFifoFrames(unsigned nFrames) {
+  const unsigned nPeriodFrames = m_GoBuffer.GetNFrames();
+  bool isContinue = true;
+
+  while (isContinue && m_NFifoFrames < nFrames) {
+    isContinue = AudioCallback(m_GoBuffer);
+    for (unsigned channelI = 0; channelI < m_Channels; ++channelI)
+      m_Fifo.GetChannelBuffer(channelI)
+        .GetSubBuffer(m_NFifoFrames, nPeriodFrames)
+        .CopyFrom(m_GoBuffer.GetChannelBuffer(channelI));
+    m_NFifoFrames += nPeriodFrames;
+  }
+  return isContinue;
+}
+
+void GOSoundJackPort::ConsumeFifoFrames(unsigned nFrames) {
+  const unsigned nLeftFrames = m_NFifoFrames - nFrames;
+
+  if (nLeftFrames)
+    for (unsigned channelI = 0; channelI < m_Channels; ++channelI) {
+      float *pData = m_Fifo.GetChannelBuffer(channelI).GetData();
+
+      std::memmove(pData, pData + nFrames, nLeftFrames * sizeof(*pData));
+    }
+  m_NFifoFrames = nLeftFrames;
+}
+
 int GOSoundJackPort::jackProcessCallback(jack_nframes_t nFrames, void *pData) {
   GOSoundJackPort *const pPort = (GOSoundJackPort *)pData;
-  const bool isContinue = pPort->AudioCallback(pPort->m_GoBuffer);
+  const bool isPlaying = pPort->m_IsStarted && nFrames <= MAX_JACK_FRAMES;
+  const bool isContinue = isPlaying ? pPort->EnsureFifoFrames(nFrames) : true;
+  const unsigned nChannels = pPort->m_Channels;
 
-  if (isContinue) {
-    const unsigned nChannels = pPort->m_Channels;
+  for (unsigned channelI = 0; channelI < nChannels; ++channelI) {
+    jack_default_audio_sample_t *pOut
+      = (jack_default_audio_sample_t *)jack_port_get_buffer(
+        pPort->mp_JackOutPorts[channelI], nFrames);
+    GOSoundBufferMutableMono monoBuffer(pOut, nFrames);
 
-    for (unsigned channelI = 0; channelI < nChannels; ++channelI) {
-      jack_default_audio_sample_t *pOut
-        = (jack_default_audio_sample_t *)jack_port_get_buffer(
-          pPort->mp_JackOutPorts[channelI], nFrames);
-      GOSoundBufferMutableMono monoBuffer(pOut, nFrames);
-
-      if (pPort->m_IsStarted)
-        // both pPort->m_GoBuffer's channel and the JACK port buffer are
-        // contiguous, so this is a straight per-channel copy
-        monoBuffer.CopyFrom(pPort->m_GoBuffer.GetChannelBuffer(channelI));
-      else
-        // wipe the jack buffer
-        monoBuffer.FillWithSilence();
-    }
+    if (isPlaying)
+      // both the FIFO's channel and the JACK port buffer are contiguous, so
+      // this is a straight per-channel copy
+      monoBuffer.CopyFrom(
+        pPort->m_Fifo.GetChannelBuffer(channelI).GetSubBuffer(0, nFrames));
+    else
+      // wipe the jack buffer
+      monoBuffer.FillWithSilence();
   }
+  if (isPlaying)
+    pPort->ConsumeFifoFrames(nFrames);
   return isContinue ? 0 : 1;
 }
 
@@ -98,7 +131,7 @@ void GOSoundJackPort::Open() {
       "Unique name `%s' assigned", jack_get_client_name(mp_JackClient));
 
   const jack_nframes_t sampleRate = jack_get_sample_rate(mp_JackClient);
-  const jack_nframes_t samplesPerBuffer = jack_get_buffer_size(mp_JackClient);
+  const char *pVersion = jack_get_version_string();
 
   if (sampleRate != m_SampleRate)
     throw wxString::Format(
@@ -106,12 +139,13 @@ void GOSoundJackPort::Open() {
       "GrandOrgue audio settings.",
       m_Name,
       sampleRate);
-  if (samplesPerBuffer != m_SamplesPerBuffer)
-    throw wxString::Format(
-      "Device %s wants a different samples per buffer settings: %d.\nPlease "
-      "adjust the GrandOrgue audio settings.",
-      m_Name,
-      samplesPerBuffer);
+  // A buffer size other than the engine's is bridged by m_Fifo
+  m_IsPipeWire = pVersion && std::strstr(pVersion, "PipeWire");
+  wxLogDebug(
+    "JACK %s: %u frames a period, the engine renders %u",
+    pVersion ? pVersion : "",
+    (unsigned)jack_get_buffer_size(mp_JackClient),
+    m_SamplesPerBuffer);
 
   char portName[32];
 
@@ -134,7 +168,10 @@ void GOSoundJackPort::Open() {
   jack_set_process_callback(mp_JackClient, &jackProcessCallback, this);
   jack_on_shutdown(mp_JackClient, &jackShutdownCallback, this);
 
-  m_GoBuffer.Resize(m_Channels, samplesPerBuffer);
+  m_GoBuffer.Resize(m_Channels, m_SamplesPerBuffer);
+  // a JACK period, plus what is left of the last engine period
+  m_Fifo.Resize(m_Channels, MAX_JACK_FRAMES + m_SamplesPerBuffer);
+  m_NFifoFrames = 0;
 
   m_IsOpen = true;
 }
@@ -144,7 +181,13 @@ void GOSoundJackPort::StartStream() {
     throw wxString::Format("Audio device %s not open", m_Name);
   m_IsStarted = true;
   if (jack_activate(mp_JackClient))
-    wxString::Format("Cannot activate the jack client");
+    throw wxString::Format("Cannot activate the JACK client");
+  // PipeWire runs its graph at the quantum its clients ask for, so ask for
+  // the configured buffer size. A JACK server keeps the buffer size it was
+  // started with: that is the user's choice for every client, and m_Fifo
+  // bridges it
+  if (m_IsPipeWire && jack_get_buffer_size(mp_JackClient) != m_SamplesPerBuffer)
+    jack_set_buffer_size(mp_JackClient, m_SamplesPerBuffer);
 }
 
 wxString GOSoundJackPort::getName() {
