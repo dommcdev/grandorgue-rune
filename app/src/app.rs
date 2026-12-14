@@ -202,6 +202,12 @@ pub struct State {
     pub menu_open: Option<&'static str>,
     pub settings: SettingsUi,
     pub midi_dialog: Option<MidiDialog>,
+    /// The first-run setup, while it shows
+    pub setup: Option<crate::setup::Setup>,
+    /// The sidebar shows GrandOrgue's own panels
+    pub sidebar_more: bool,
+    /// The open submenu of the app menu
+    pub submenu: Option<&'static str>,
     pub stops: Option<Value>,
     pub midi_objects: Option<Value>,
     pub midi_objects_filter: rune::TextEdit,
@@ -246,6 +252,9 @@ impl State {
             menu_open: None,
             settings: SettingsUi::default(),
             midi_dialog: None,
+            setup: None,
+            sidebar_more: false,
+            submenu: None,
             stops: None,
             midi_objects: None,
             midi_objects_filter: rune::TextEdit::new(""),
@@ -294,7 +303,9 @@ impl State {
         } else {
             self.post(json!({"cmd": "loadInitial"}));
         }
-        if !self.es.startup_reasons.is_empty() {
+        if self.es.first_run {
+            crate::setup::open(self);
+        } else if !self.es.startup_reasons.is_empty() {
             let page = self.es.startup_reasons[0].page.clone();
             self.settings.section = if page == "audio" {
                 "audio".into()
@@ -302,6 +313,7 @@ impl State {
                 "midi".into()
             };
             self.open_tab(Tab::Settings, tx);
+            crate::settings::page_shown(self);
         }
     }
 
@@ -499,6 +511,7 @@ impl State {
                 if let Some(d) = &mut self.midi_dialog {
                     d.on_learn_event(&ev);
                 }
+                crate::settings::on_learn_event(self, &ev);
             }
             "exitRequested" => self.request(Then::Quit, tx),
             _ => {}
@@ -531,6 +544,13 @@ impl State {
             self.open_tab(Tab::Panel(i), tx);
         }
         self.open_tab(Tab::Panel(0), tx);
+        // the settings and setup show the new organ's manuals and memory
+        self.settings.manuals = None;
+        self.settings.properties = None;
+        if self.setup.is_some() || self.ws.is_open(&Tab::Settings) {
+            crate::settings::page_shown(self);
+            crate::settings::refresh_manuals(self);
+        }
         // the library has done its job once an organ plays
         if self.ws.all_tabs().len() > 1 {
             self.ws.close(&Tab::Library);
@@ -544,6 +564,9 @@ impl State {
         self.stops = None;
         self.midi_objects = None;
         self.midi_dialog = None;
+        self.settings.manuals = None;
+        self.settings.properties = None;
+        self.settings.learning = None;
         self.ws.close_organ_tabs();
         if self.ws.all_tabs().is_empty() || !self.ws.is_open(&Tab::Library) {
             self.ws.open(Tab::Library);

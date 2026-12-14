@@ -11,6 +11,8 @@ pub struct EngineState {
     pub polyphony_limit: u32,
     pub startup_reasons: Vec<Reason>,
     pub busy: bool,
+    /// No configuration was found: GrandOrgue runs for the first time
+    pub first_run: bool,
     pub organ: Option<OrganState>,
 }
 
@@ -19,8 +21,12 @@ pub struct EngineState {
 pub struct SoundState {
     pub open: bool,
     pub error: String,
+    /// The output device as configured ("" is the system default)
+    pub device: String,
     pub sample_rate: u32,
     pub samples_per_buffer: u32,
+    /// The latency the device reports in ms (0 or less when it doesn't say)
+    pub latency_ms: i32,
     pub channels: u32,
 }
 
@@ -28,6 +34,8 @@ pub struct SoundState {
 #[serde(rename_all = "camelCase", default)]
 pub struct MidiState {
     pub has_active_input: bool,
+    /// The MIDI inputs open now
+    pub active_inputs: Vec<String>,
     pub monitor: bool,
 }
 

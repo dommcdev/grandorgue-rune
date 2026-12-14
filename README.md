@@ -13,13 +13,19 @@ over.
   the stops, the MIDI objects and the log open as tabs that split side by side
   or one above the other, as in an editor. Any tab can move out into a window
   of its own and back.
-- **What you need while playing, always in view.** Volume with per-channel
-  level meters and clip lights, transpose, release length, temperament and the
-  combination memory sit in the toolbar; the status bar shows the audio
-  format and latency, MIDI activity and polyphony in use. **MIDI** and
-  **Audio** buttons go straight to those settings.
-- **Redesigned settings.** Sections with a search across all of them; changes
-  apply at once and the audio restarts when it needs to.
+- **What you need while playing, always in view.** Volume with level meters
+  and clip lights, transpose, temperament and the combination memory sit in
+  the toolbar, beside two lights that say whether sound and keyboards work;
+  each opens its settings.
+- **Settings a newcomer can follow.** Four short pages (Audio, MIDI, Sound,
+  General) show what people change; everything else waits under Advanced, and
+  the search knows other words for things ("lag", "crackling", "RAM"). Pick an
+  output from a short list (JACK is recommended when it is running and set to
+  match it), a speed (Fast, Balanced or Safe, in milliseconds), and the
+  keyboard for each manual by pressing one of its keys. Problems come with a
+  button that fixes them.
+- **First-run setup.** Three steps: where the sound goes, which keyboard plays
+  which manual, and a check that all three work. Run it again from the menu.
 - **Hauptwerk organs.** Unencrypted Hauptwerk organ definitions
   (`.Organ_Hauptwerk_xml`) open directly, converted as they load (a C++ port of
   [OdfEdit](https://github.com/GrandOrgue/OdfEdit)'s converter).

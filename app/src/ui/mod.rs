@@ -7,7 +7,6 @@ pub mod log_view;
 pub mod midi_objects;
 pub mod panel_view;
 pub mod sidebar;
-pub mod statusbar;
 pub mod stops_view;
 pub mod style;
 pub mod toolbar;
@@ -41,7 +40,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
             .center()
             .gap(10.0)
             .fill(k.c.bg_base)
-            .child(style::heading(k, "GrandOrgue could not start"))
+            .child(style::page_title(k, "GrandOrgue could not start"))
             .child(style::dim_text(k, error.clone()));
     }
 
@@ -85,10 +84,10 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         })
         .child(toolbar)
         .child(middle)
-        .child(statusbar::view(s, cx))
         .children(dialogs::notices(s, cx));
     dialogs::view(s, cx, &mut layer);
     crate::midi_dialog::view(s, cx, &mut layer);
+    crate::setup::view(s, cx, &mut layer);
     rune_kit::root(body, layer)
 }
 

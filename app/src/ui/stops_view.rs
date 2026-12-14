@@ -75,7 +75,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .key(format!("division-{di}"))
                 .w(220.0)
                 .gap(8.0)
-                .child(style::eyebrow(k, &name))
+                .child(text(name.clone()).font(k.ty.text_small_medium).color(k.c.text_muted).pl(2.0))
                 .child(chips),
         );
     }
@@ -98,8 +98,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
             .px(28.0)
             .py(24.0)
             .gap(18.0)
-            .child(style::heading(k, "Stops"))
-            .child(style::dim_text(k, "Every stop, coupler and tremulant, as the organ's panels set them. Click to draw or retire one."))
+            .child(style::page_title(k, "Stops"))
             .child(columns)
     };
     el().key("stops")

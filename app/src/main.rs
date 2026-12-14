@@ -6,7 +6,9 @@ mod engine;
 mod icons;
 mod midi_dialog;
 mod model;
+mod names;
 mod settings;
+mod setup;
 mod ui;
 mod workspace;
 
@@ -25,7 +27,8 @@ fn setup(s: &mut State, waker: Waker) {
 fn poll(s: &mut State, now: f64, tx: &mut Tx) -> bool {
     let events = s.apply_events(tx);
     let notices = s.expire_notices(now, tx);
-    events || notices
+    let lights = settings::poll_midi(s, now, tx);
+    events || notices || lights
 }
 
 fn main() {

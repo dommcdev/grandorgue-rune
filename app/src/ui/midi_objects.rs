@@ -108,8 +108,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         .px(28.0)
         .py(24.0)
         .gap(16.0)
-        .child(style::heading(k, "MIDI objects"))
-        .child(style::dim_text(k, "What each manual, stop, piston and swell responds to and sends. Tip: right-click a control on a panel to configure it directly."))
+        .child(style::page_title(k, "MIDI assignments"))
         .child(search)
         .child(if shown == 0 { style::dim_text(k, "Nothing to show.") } else { list });
     el().key("midi-objects")

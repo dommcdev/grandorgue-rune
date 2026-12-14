@@ -17,10 +17,10 @@ use crate::workspace::Tab;
 /// A tab's title.
 pub fn title(s: &State, tab: &Tab) -> String {
     match tab {
-        Tab::Library => "Organ library".into(),
+        Tab::Library => "Organs".into(),
         Tab::Settings => "Settings".into(),
         Tab::Stops => "Stops".into(),
-        Tab::MidiObjects => "MIDI objects".into(),
+        Tab::MidiObjects => "MIDI assignments".into(),
         Tab::Log => "Log".into(),
         Tab::Panel(i) => {
             let name =

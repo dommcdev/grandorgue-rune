@@ -1,9 +1,16 @@
 //! Shared look: the component kit and the small building blocks every view uses.
+//!
+//! The organ's console is what people look at; the interface around it stays quiet. Type
+//! hierarchy: a page title (20/600), group titles (13/500, muted), row labels (14/400) and,
+//! rarely, a secondary line (13/400, muted). Groups are set apart by space and a shared
+//! background, not by rules and capitals. Brass marks only what is on or chosen.
 
 use std::sync::OnceLock;
 
 use rune::{col, el, icon, row, text, Color, El, Icon, Live, TextStyle};
 use rune_kit::{Kit, PaletteSeed};
+
+use crate::icons;
 
 /// The kit for the window's appearance: neutral greys with a warm brass accent.
 pub fn kit(dark: bool) -> &'static Kit {
@@ -31,17 +38,39 @@ pub fn kit(dark: bool) -> &'static Kit {
     }
 }
 
+pub const OK: u32 = 0x3FB950;
+pub const BAD: u32 = 0xE5534B;
+
 pub fn glyph(i: &'static Icon, size: f32, color: Color) -> El {
     icon(i, size).color(color)
 }
 
-/// A titled group of settings rows in a rounded card.
-pub fn card(k: &Kit, title: &str, rows: Vec<El>) -> El {
-    let mut body = col()
-        .w_full()
-        .radius(10.0)
-        .fill(k.c.surface_raised_base)
-        .border(1.0, k.c.border_weak);
+pub fn page_title(k: &Kit, title: &str) -> El {
+    text(title.to_owned())
+        .font(TextStyle {
+            line_height: 26.0,
+            ..TextStyle::new(20.0, 600.0)
+        })
+        .color(k.c.text_base)
+}
+
+/// A titled group of rows on a shared background (common region): one setting per row.
+pub fn group(k: &Kit, title: &str, rows: Vec<El>) -> El {
+    let mut c = col().w_full().gap(8.0);
+    if !title.is_empty() {
+        c = c.child(
+            text(title.to_owned())
+                .font(k.ty.text_small_medium)
+                .color(k.c.text_muted)
+                .pl(2.0),
+        );
+    }
+    c.child(rows_box(k, rows))
+}
+
+/// Rows on one rounded background, with hairlines between them.
+pub fn rows_box(k: &Kit, rows: Vec<El>) -> El {
+    let mut body = col().w_full().radius(10.0).fill(k.c.surface_raised_base);
     let n = rows.len();
     for (i, r) in rows.into_iter().enumerate() {
         body = body.child(r);
@@ -53,64 +82,119 @@ pub fn card(k: &Kit, title: &str, rows: Vec<El>) -> El {
             );
         }
     }
-    let mut c = col().w_full().gap(8.0);
-    if !title.is_empty() {
-        c = c.child(
-            text(title.to_owned())
-                .font(k.ty.small_medium)
-                .color(k.c.text_muted)
-                .pl(4.0),
-        );
-    }
-    c.child(body)
+    body
 }
 
-/// A settings row: a label and description on the left, the control on the right.
-pub fn setting(k: &Kit, label: &str, description: &str, control: El) -> El {
-    let mut words = col()
-        .gap(2.0)
-        .grow(1.0)
-        .shrink()
-        .min_w(0.0)
-        .child(text(label.to_owned()).font(k.ty.ui).color(k.c.text_base));
-    if !description.is_empty() {
-        words = words.child(
-            text(description.to_owned())
-                .font(k.ty.text_small)
-                .color(k.c.text_muted)
-                .wrap(),
-        );
-    }
+/// A row: its label on the left, its control on the right.
+pub fn row_of(k: &Kit, label: &str, control: El) -> El {
     row()
         .w_full()
-        .min_h(52.0)
+        .min_h(48.0)
+        .px(16.0)
+        .py(8.0)
+        .gap(16.0)
+        .center_y()
+        .child(
+            text(label.to_owned())
+                .font(k.ty.body)
+                .color(k.c.text_base)
+                .wrap()
+                .grow(1.0)
+                .shrink()
+                .min_w(0.0),
+        )
+        .child(control)
+}
+
+/// A row whose label needs a word of explanation: a muted second line.
+pub fn row_sub(k: &Kit, label: &str, sub: &str, control: El) -> El {
+    row()
+        .w_full()
+        .min_h(56.0)
         .px(16.0)
         .py(10.0)
         .gap(16.0)
         .center_y()
-        .child(words)
+        .child(
+            col()
+                .gap(2.0)
+                .grow(1.0)
+                .shrink()
+                .min_w(0.0)
+                .child(text(label.to_owned()).font(k.ty.body).color(k.c.text_base))
+                .child(
+                    text(sub.to_owned())
+                        .font(k.ty.text_small)
+                        .color(k.c.text_muted)
+                        .wrap(),
+                ),
+        )
         .child(control)
 }
 
-/// A row that only says something (no control).
-pub fn note(k: &Kit, message: &str) -> El {
-    row().w_full().px(16.0).py(12.0).child(
-        text(message.to_owned())
-            .font(k.ty.text_small)
-            .color(k.c.text_muted)
-            .wrap(),
-    )
+/// A row with a small help mark beside its label, for what only some people need to know.
+pub fn row_help(k: &Kit, label: &str, help: &str, control: El) -> El {
+    row()
+        .w_full()
+        .min_h(48.0)
+        .px(16.0)
+        .py(8.0)
+        .gap(16.0)
+        .center_y()
+        .child(
+            row()
+                .gap(6.0)
+                .center_y()
+                .grow(1.0)
+                .shrink()
+                .min_w(0.0)
+                .child(
+                    text(label.to_owned())
+                        .font(k.ty.body)
+                        .color(k.c.text_base)
+                        .wrap()
+                        .shrink()
+                        .min_w(0.0),
+                )
+                .child(
+                    glyph(&icons::INFO, 14.0, k.c.icon_faint)
+                        .help(help.to_owned())
+                        .focusable(true)
+                        .label(format!("About {label}")),
+                ),
+        )
+        .child(control)
 }
 
-pub fn heading(k: &Kit, title: &str) -> El {
-    text(title.to_owned())
-        .font(TextStyle {
-            size: 22.0,
-            weight: 600.0,
-            line_height: 28.0,
-            ..k.ty.body
-        })
-        .color(k.c.text_base)
+/// The header of something folded away: a chevron and a label. Attach `on_press` to toggle it.
+pub fn disclosure(k: &Kit, key: &str, label: &str, open: bool) -> El {
+    row()
+        .key(key.to_owned())
+        .h(32.0)
+        .px(6.0)
+        .gap(6.0)
+        .center_y()
+        .radius(6.0)
+        .hover_fill(k.c.hover)
+        .press_fill(k.c.pressed)
+        .role("button")
+        .expanded(open)
+        .focusable(true)
+        .child(glyph(
+            if open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT_SMALL },
+            16.0,
+            k.c.icon_muted,
+        ))
+        .child(text(label.to_owned()).font(k.ty.ui_medium).color(k.c.text_muted))
+}
+
+/// One quiet line under a group, for guidance that applies to the whole group.
+pub fn hint(k: &Kit, s: impl Into<String>) -> El {
+    text(s.into())
+        .font(k.ty.text_small)
+        .color(k.c.text_muted)
+        .wrap()
+        .pl(2.0)
 }
 
 /// A horizontal level meter bound to live values: the level bar, a peak tick and a clip light.
@@ -129,7 +213,7 @@ pub fn meter(
         .absolute(0.0, 0.0)
         .h(height)
         .w(width)
-        .gradient(Color::srgb(0x3FB950), Color::srgb(0xE5534B))
+        .gradient(Color::srgb(OK), Color::srgb(BAD))
         .origin(0.0, 0.5)
         .live_w_frac(level)
         .radius(height / 2.0);
@@ -146,7 +230,7 @@ pub fn meter(
         .absolute(width + 3.0, 0.0)
         .size(height, height)
         .radius(height / 2.0)
-        .fill(Color::srgb(0xE5534B))
+        .fill(Color::srgb(BAD))
         .live_opacity(clip);
     el().key(key)
         .w(width + height + 3.0)
@@ -171,13 +255,18 @@ pub fn led(color: Color, size: f32, glow: &Live<f32>) -> El {
         )
 }
 
+/// A steady status light.
+pub fn dot(color: Color, size: f32) -> El {
+    el().size(size, size).radius(size / 2.0).fill(color)
+}
+
 pub fn badge(k: &Kit, label: &str, color: Color) -> El {
     row()
-        .px(6.0)
-        .h(18.0)
+        .px(7.0)
+        .h(20.0)
         .center_y()
-        .radius(9.0)
-        .fill(color.alpha(0.16))
+        .radius(10.0)
+        .fill(color.alpha(0.14))
         .child(
             text(label.to_owned())
                 .font(k.ty.text_xsmall_medium)
@@ -185,17 +274,6 @@ pub fn badge(k: &Kit, label: &str, color: Color) -> El {
         )
 }
 
-/// A section label inside a list.
-pub fn eyebrow(k: &Kit, label: &str) -> El {
-    text(label.to_uppercase())
-        .font(TextStyle {
-            tracking: 0.6,
-            ..k.ty.text_xsmall_medium
-        })
-        .color(k.c.text_faint)
-}
-
-/// Secondary text, wrapping at the width it is given.
 pub fn dim_text(k: &Kit, s: impl Into<String>) -> El {
     text(s.into())
         .font(k.ty.text_small)

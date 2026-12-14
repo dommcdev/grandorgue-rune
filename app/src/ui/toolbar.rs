@@ -1,79 +1,99 @@
-//! The bar across the top: the organ, what an organist adjusts while playing (volume with its
-//! meters, transpose, release, temperament, polyphony, combination memory), panic, and the way
-//! to the MIDI and audio settings.
+//! The bar across the top. On the left, the organ; in the middle, what an organist adjusts while
+//! playing (volume with its meters, transpose, temperament, combination memory); on the right,
+//! whether sound and keyboards work, each opening its settings, then panic and the settings.
+//! Groups are told apart by space alone; labels are words only where an icon wouldn't do.
 
-use rune::{col, el, row, text, Cx, El, TextStyle, Tx};
+use rune::{col, el, row, text, Color, Cx, El, Tx};
 use rune_kit::{
-    Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Select,
-    SelectOption, Slider,
+    Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuEntry,
+    MenuItem, Select, SelectOption, Slider,
 };
 use serde_json::json;
 
 use crate::app::{Confirmed, Dialog, LoadTarget, State, Then};
 use crate::icons;
+use crate::names;
 use crate::ui::style;
 use crate::workspace::Tab;
-
-const RELEASE_TAILS: [u32; 16] = [
-    0, 50, 100, 150, 200, 300, 400, 500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 3000,
-];
-
-fn label(k: &Kit, s: &str) -> El {
-    text(s.to_owned())
-        .font(TextStyle {
-            tracking: 0.4,
-            ..k.ty.text_xsmall_medium
-        })
-        .color(k.c.text_faint)
-}
-
-/// A labelled control group of the bar.
-fn group(k: &Kit, title: &str, body: El) -> El {
-    col()
-        .gap(2.0)
-        .px(10.0)
-        .justify_center()
-        .child(label(k, title))
-        .child(body)
-}
-
-fn divider(k: &Kit) -> El {
-    el().w(1.0).h(30.0).fill(k.c.border_weak)
-}
 
 /// A small `− value +` stepper.
 fn stepper(
     k: &Kit,
     key: &str,
     value: String,
+    help: &str,
     minus: fn(&mut State, &mut Tx),
     plus: fn(&mut State, &mut Tx),
 ) -> El {
-    let step = |glyph: &'static rune::Icon, help: &str, f: fn(&mut State, &mut Tx)| {
+    let step = |glyph: &'static rune::Icon, label: &str, f: fn(&mut State, &mut Tx)| {
         IconButton::new(glyph)
             .control_size(ControlSize::Small)
             .variant(IconButtonVariant::GhostMuted)
-            .help(help.to_owned())
+            .help(label.to_owned())
             .on_press(f)
             .build(k)
     };
     row()
         .key(key.to_owned())
-        .gap(2.0)
+        .gap(0.0)
         .center_y()
         .child(step(&icons::MINUS, "Down", minus))
         .child(
             text(value)
                 .font(k.ty.ui_medium)
                 .color(k.c.text_base)
-                .min_w(34.0)
-                .align(rune::Align::Center),
+                .min_w(30.0)
+                .align(rune::Align::Center)
+                .help(help.to_owned()),
         )
         .child(step(&icons::PLUS, "Up", plus))
 }
 
+/// A short muted word naming the control beside it.
+fn caption(k: &Kit, s: &str) -> El {
+    text(s.to_owned()).font(k.ty.ui).color(k.c.text_muted)
+}
+
+fn close_menus(s: &mut State) {
+    s.menu_open = None;
+    s.submenu = None;
+}
+
+/// A menu item that closes the menu and does something.
+fn item(
+    label: &str,
+    glyph: &'static rune::Icon,
+    f: impl Fn(&mut State, &mut Tx) + 'static,
+) -> MenuItem {
+    MenuItem::new(label.to_owned())
+        .icon(glyph)
+        .on_select_tx(move |s: &mut State, tx: &mut Tx| {
+            close_menus(s);
+            f(s, tx);
+        })
+}
+
+fn entry(i: MenuItem) -> MenuEntry {
+    MenuEntry::Item(Box::new(i))
+}
+
+/// An item opening a submenu of `entries`.
+fn submenu(
+    s: &State,
+    key: &'static str,
+    label: &str,
+    glyph: &'static rune::Icon,
+    entries: Vec<MenuEntry>,
+) -> MenuItem {
+    MenuItem::new(label.to_owned())
+        .icon(glyph)
+        .submenu(entries, s.submenu == Some(key))
+        .on_submenu(move |s: &mut State, open: bool| {
+            s.submenu = if open { Some(key) } else { None };
+        })
+}
+
 fn app_menu(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let has_organ = s.es.organ.is_some();
     let organ = s.es.organ.as_ref();
     let trigger = IconButton::new(&icons::MENU)
         .variant(IconButtonVariant::GhostMuted)
@@ -83,183 +103,109 @@ fn app_menu(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 None
             } else {
                 Some("app")
-            }
+            };
+            s.submenu = None;
         })
         .build(k)
         .key("app-menu");
-    let item =
-        |label: &str, glyph: &'static rune::Icon| MenuItem::new(label.to_owned()).icon(glyph);
     let mut menu = Menu::new("app-menu-list")
         .trigger(trigger)
         .open(s.menu_open == Some("app"))
-        .min_width(260.0)
-        .on_close(|s: &mut State| s.menu_open = None)
+        .min_width(240.0)
+        .on_close(close_menus)
+        .item(item("Open organ…", &icons::FOLDER_OPEN, open_organ_file).shortcut("Ctrl+O"))
         .item(
-            item("Open organ…", &icons::FOLDER_OPEN)
-                .shortcut("Ctrl+O")
-                .on_select_tx(|s: &mut State, tx: &mut Tx| {
-                    s.menu_open = None;
-                    open_organ_file(s, tx);
-                }),
+            item("Organ library", &icons::LIBRARY, |s, tx| {
+                s.open_tab(Tab::Library, tx)
+            })
+            .shortcut("Ctrl+L"),
         )
-        .item(
-            item("Organ library", &icons::LIBRARY)
-                .shortcut("Ctrl+L")
-                .on_select_tx(|s: &mut State, tx: &mut Tx| {
-                    s.menu_open = None;
-                    s.open_tab(Tab::Library, tx);
-                }),
-        )
-        .item(
-            item("Install organ package…", &icons::PACKAGE).on_select_tx(
-                |s: &mut State, tx: &mut Tx| {
-                    s.menu_open = None;
-                    install_package(s, tx);
-                },
-            ),
-        )
+        .item(item(
+            "Install organ package…",
+            &icons::PACKAGE,
+            install_package,
+        ))
         .separator();
-    if has_organ {
-        let modified = organ.is_some_and(|o| o.modified);
-        menu = menu
-            .item(
-                item("Save organ settings", &icons::SAVE)
-                    .shortcut("Ctrl+S")
-                    .on_select(|s: &mut State| {
-                        s.menu_open = None;
-                        s.act(json!({"cmd": "saveOrgan"}));
-                    }),
-            )
-            .item(item("Reload organ", &icons::REFRESH).on_select_tx(
-                |s: &mut State, tx: &mut Tx| {
-                    s.menu_open = None;
-                    s.request(Then::Reload, tx);
-                },
-            ))
-            .item(
-                item("Close organ", &icons::CLOSE).on_select_tx(|s: &mut State, tx: &mut Tx| {
-                    s.menu_open = None;
-                    s.request(Then::Close, tx);
-                }),
-            )
-            .separator()
-            .item(
-                item("Stops", &icons::STOPS).on_select_tx(|s: &mut State, tx: &mut Tx| {
-                    s.menu_open = None;
-                    s.open_tab(Tab::Stops, tx);
-                }),
-            )
-            .item(
-                item("MIDI objects", &icons::MIDI).on_select_tx(|s: &mut State, tx: &mut Tx| {
-                    s.menu_open = None;
-                    s.open_tab(Tab::MidiObjects, tx);
-                }),
-            )
-            .item(
-                item("Organ properties", &icons::INFO).on_select(|s: &mut State| {
-                    s.menu_open = None;
-                    let p = s.call(json!({"cmd": "properties"}));
-                    s.dialog = Some(Dialog::Properties(p));
-                }),
-            )
-            .separator()
-            .item(item("Load MIDI file…", &icons::MUSIC).on_select_tx(
-                |s: &mut State, tx: &mut Tx| {
-                    s.menu_open = None;
-                    load_midi_file(s, tx);
-                },
-            ))
-            .item(
-                item("Import combinations…", &icons::FILE_PLUS).on_select_tx(
-                    |s: &mut State, tx: &mut Tx| {
-                        s.menu_open = None;
-                        import_combinations(s, tx);
-                    },
-                ),
-            )
-            .item(item("Export combinations…", &icons::SAVE).on_select_tx(
-                |s: &mut State, tx: &mut Tx| {
-                    s.menu_open = None;
-                    export_file(s, tx, "exportCombinations", "Export combinations", "yaml");
-                },
-            ))
-            .item(
-                item("Import organ settings…", &icons::FILE_PLUS).on_select_tx(
-                    |s: &mut State, tx: &mut Tx| {
-                        s.menu_open = None;
-                        import_settings(s, tx);
-                    },
-                ),
-            )
-            .item(item("Export organ settings…", &icons::SAVE).on_select_tx(
-                |s: &mut State, tx: &mut Tx| {
-                    s.menu_open = None;
-                    export_file(s, tx, "exportSettings", "Export organ settings", "cmb");
-                },
-            ))
-            .separator();
-        if organ.is_some_and(|o| o.cacheable) {
-            menu = menu.item(item("Update sample cache", &icons::REFRESH).on_select(
-                |s: &mut State| {
-                    s.menu_open = None;
-                    s.post(json!({"cmd": "updateCache"}));
-                },
-            ));
+    if let Some(organ) = organ {
+        let mut cache = vec![];
+        if organ.cacheable {
+            cache.push(entry(item("Update", &icons::REFRESH, |s, _| {
+                s.post(json!({"cmd": "updateCache"}))
+            })));
         }
-        if organ.is_some_and(|o| o.cache_present) {
-            menu = menu.item(item("Delete sample cache", &icons::TRASH).on_select(
-                |s: &mut State| {
-                    s.menu_open = None;
-                    s.dialog = Some(Dialog::Confirm {
-                        title: "Delete the sample cache?".into(),
-                        text: "The organ will load more slowly until the cache is created again."
-                            .into(),
-                        confirm: "Delete".into(),
-                        then: Confirmed::DeleteCache,
-                    });
-                },
-            ));
-        }
-        menu = menu
-            .item(item("Reset organ to defaults", &icons::TRASH).danger(true).on_select(move |s: &mut State| {
-                s.menu_open = None;
+        if organ.cache_present {
+            cache.push(entry(item("Delete…", &icons::TRASH, |s, _| {
                 s.dialog = Some(Dialog::Confirm {
-                    title: "Reset this organ to its defaults?".into(),
-                    text: "Its combinations, MIDI settings and voicing are forgotten and the organ reloads.".into(),
-                    confirm: "Reset".into(),
-                    then: Confirmed::ResetOrgan,
+                    title: "Delete the sample cache?".into(),
+                    text: "The organ will load more slowly until the cache is made again.".into(),
+                    confirm: "Delete".into(),
+                    then: Confirmed::DeleteCache,
                 });
+            })));
+        }
+        menu = menu
+            .item(item("Save organ settings", &icons::SAVE, |s, _| {
+                s.act(json!({"cmd": "saveOrgan"}));
+                s.refresh_state();
+            }).shortcut("Ctrl+S"))
+            .item(item("Reload organ", &icons::REFRESH, |s, tx| s.request(Then::Reload, tx)))
+            .item(item("Close organ", &icons::CLOSE, |s, tx| s.request(Then::Close, tx)))
+            .separator()
+            .item(submenu(
+                s,
+                "combinations",
+                "Combinations",
+                &icons::STOPS,
+                vec![
+                    entry(item("Import…", &icons::FILE_PLUS, import_combinations)),
+                    entry(item("Export…", &icons::SAVE, |s, tx| export_file(s, tx, "exportCombinations", "Export combinations", "yaml"))),
+                ],
+            ))
+            .item(submenu(
+                s,
+                "organ-settings",
+                "Organ settings",
+                &icons::SLIDERS,
+                vec![
+                    entry(item("Import…", &icons::FILE_PLUS, import_settings)),
+                    entry(item("Export…", &icons::SAVE, |s, tx| export_file(s, tx, "exportSettings", "Export organ settings", "cmb"))),
+                    MenuEntry::Separator,
+                    entry(item("Reset to defaults…", &icons::TRASH, |s, _| {
+                        s.dialog = Some(Dialog::Confirm {
+                            title: "Reset this organ to its defaults?".into(),
+                            text: "Its combinations, MIDI settings and voicing are forgotten, and it reloads.".into(),
+                            confirm: "Reset".into(),
+                            then: Confirmed::ResetOrgan,
+                        });
+                    }).danger(true)),
+                ],
+            ));
+        if !cache.is_empty() {
+            menu = menu.item(submenu(s, "cache", "Sample cache", &icons::PACKAGE, cache));
+        }
+        menu = menu
+            .item(item("Play a MIDI file…", &icons::MUSIC, load_midi_file))
+            .item(item("About this organ", &icons::INFO, |s, _| {
+                let p = s.call(json!({"cmd": "properties"}));
+                s.dialog = Some(Dialog::Properties(p));
             }))
             .separator();
-        let _ = modified;
     }
     menu.item(
-        item("Settings", &icons::SETTINGS)
-            .shortcut("Ctrl+,")
-            .on_select_tx(|s: &mut State, tx: &mut Tx| {
-                s.menu_open = None;
-                crate::settings::open(s, "general", tx);
-            }),
+        item("Settings", &icons::SETTINGS, |s, tx| {
+            crate::settings::open(s, "audio", tx)
+        })
+        .shortcut("Ctrl+,"),
     )
-    .item(
-        item("Log", &icons::LOG).on_select_tx(|s: &mut State, tx: &mut Tx| {
-            s.menu_open = None;
-            s.open_tab(Tab::Log, tx);
-        }),
-    )
-    .item(
-        item("About GrandOrgue", &icons::INFO).on_select(|s: &mut State| {
-            s.menu_open = None;
-            s.dialog = Some(Dialog::About);
-        }),
-    )
+    .item(item("Set up GrandOrgue…", &icons::SLIDERS, |s, _| {
+        crate::setup::open(s)
+    }))
+    .item(item("Log", &icons::LOG, |s, tx| s.open_tab(Tab::Log, tx)))
+    .item(item("About GrandOrgue", &icons::INFO, |s, _| {
+        s.dialog = Some(Dialog::About)
+    }))
     .separator()
-    .item(item("Quit", &icons::CLOSE).shortcut("Ctrl+Q").on_select_tx(
-        |s: &mut State, tx: &mut Tx| {
-            s.menu_open = None;
-            s.request(Then::Quit, tx);
-        },
-    ))
+    .item(item("Quit", &icons::CLOSE, |s, tx| s.request(Then::Quit, tx)).shortcut("Ctrl+Q"))
     .build(k, layer)
 }
 
@@ -269,23 +215,20 @@ fn organ_switcher(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         s.es.organ
             .as_ref()
             .map(|o| o.name.clone())
-            .unwrap_or_else(|| "No organ loaded".into());
+            .unwrap_or_else(|| "No organ".into());
     let modified = s.es.organ.as_ref().is_some_and(|o| o.modified);
     let trigger = Button::new(name)
         .variant(ButtonVariant::Ghost)
-        .leading(style::glyph(&icons::ORGAN, 16.0, k.c.icon_accent))
         .trailing(
             row()
                 .gap(4.0)
                 .center_y()
-                .children(modified.then(|| style::glyph(&icons::DOT, 12.0, k.c.text_accent)))
+                .children(modified.then(|| {
+                    style::glyph(&icons::DOT, 10.0, k.c.text_accent).help("Changes not saved yet")
+                }))
                 .child(style::glyph(&icons::CHEVRON_DOWN, 14.0, k.c.icon_muted)),
         )
-        .help(if modified {
-            "Organ (changes not saved yet)"
-        } else {
-            "Organ"
-        })
+        .help("Choose an organ")
         .on_press(|s: &mut State| {
             s.menu_open = if s.menu_open == Some("organs") {
                 None
@@ -305,20 +248,19 @@ fn organ_switcher(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let mut menu = Menu::new("organ-menu")
         .trigger(trigger)
         .open(s.menu_open == Some("organs"))
-        .min_width(300.0)
+        .min_width(280.0)
         .on_close(|s: &mut State| s.menu_open = None)
-        .group_label("Recent organs");
-    for o in organs.into_iter().take(10) {
+        .group_label("Recent");
+    for o in organs.into_iter().take(8) {
         let index = o.index;
-        let mut item =
-            MenuItem::new(o.title.clone()).checked(current.as_deref() == Some(o.name.as_str()));
-        if !o.builder.is_empty() {
-            item = item.description(o.builder.clone());
-        }
-        menu = menu.item(item.on_select_tx(move |s: &mut State, tx: &mut Tx| {
-            s.menu_open = None;
-            s.request(Then::Load(LoadTarget::Index(index)), tx);
-        }));
+        menu = menu.item(
+            MenuItem::new(o.title.clone())
+                .checked(current.as_deref() == Some(o.name.as_str()))
+                .on_select_tx(move |s: &mut State, tx: &mut Tx| {
+                    s.menu_open = None;
+                    s.request(Then::Load(LoadTarget::Index(index)), tx);
+                }),
+        );
     }
     menu.separator()
         .item(
@@ -330,7 +272,7 @@ fn organ_switcher(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 }),
         )
         .item(
-            MenuItem::new("Open organ file…")
+            MenuItem::new("Open organ…")
                 .icon(&icons::FOLDER_OPEN)
                 .on_select_tx(|s: &mut State, tx: &mut Tx| {
                     s.menu_open = None;
@@ -347,7 +289,7 @@ fn volume(s: &State, k: &Kit) -> El {
         .step(1.0)
         .label("Volume")
         .hide_label()
-        .width(120.0)
+        .width(110.0)
         .value_text(format!("{volume} dB"))
         .disabled(s.es.organ.is_none())
         .on_change(|s: &mut State, v: f32, _done: bool| {
@@ -366,27 +308,25 @@ fn volume(s: &State, k: &Kit) -> El {
         meters = meters.child(style::meter(
             k,
             format!("meter-{ch}"),
-            88.0,
-            if channels > 2 { 3.0 } else { 5.0 },
+            64.0,
+            if channels > 2 { 3.0 } else { 4.0 },
             &s.meters.levels[ch],
             &s.meters.peaks[ch],
             &s.meters.clips[ch],
         ));
     }
-    let value = text(format!("{volume:+} dB"))
-        .font(k.ty.ui_medium)
-        .color(k.c.text_base)
-        .min_w(52.0);
-    group(
-        k,
-        "VOLUME",
-        row()
-            .gap(10.0)
-            .center_y()
-            .child(slider)
-            .child(value)
-            .child(meters.help("Output level per channel; red lights mean clipping")),
-    )
+    row()
+        .gap(8.0)
+        .center_y()
+        .child(style::glyph(&icons::VOLUME, 16.0, k.c.icon_muted).help("Volume"))
+        .child(slider)
+        .child(
+            text(format!("{volume:+} dB"))
+                .font(k.ty.ui)
+                .color(k.c.text_muted)
+                .min_w(48.0),
+        )
+        .child(meters.help("Output level; a red light means it is too loud and distorts"))
 }
 
 fn transpose(s: &State, k: &Kit) -> El {
@@ -396,13 +336,15 @@ fn transpose(s: &State, k: &Kit) -> El {
     } else {
         format!("{t:+}")
     };
-    group(
-        k,
-        "TRANSPOSE",
-        stepper(
+    row()
+        .gap(4.0)
+        .center_y()
+        .child(caption(k, "Transpose"))
+        .child(stepper(
             k,
             "transpose",
             value,
+            "Semitones up or down",
             |s, _| {
                 let v = (s.es.transpose - 1).max(-11);
                 s.es.transpose = v;
@@ -413,39 +355,7 @@ fn transpose(s: &State, k: &Kit) -> El {
                 s.es.transpose = v;
                 s.post(json!({"cmd": "setTranspose", "value": v}));
             },
-        ),
-    )
-}
-
-fn release(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let current = s.es.organ.as_ref().map_or(0, |o| o.release_tail);
-    let options: Vec<SelectOption> = RELEASE_TAILS[..15]
-        .iter()
-        .map(|ms| {
-            SelectOption::new(
-                ms.to_string(),
-                if *ms == 0 {
-                    "Full".to_owned()
-                } else {
-                    format!("{ms} ms")
-                },
-            )
-        })
-        .collect();
-    let select = Select::options("release", &options)
-        .current(Some(&current.to_string()))
-        .open_state(&s.release_picker, |s: &mut State| &mut s.release_picker)
-        .width(96.0)
-        .disabled(s.es.organ.is_none())
-        .on_choose(|s: &mut State, id: &str, _tx: &mut Tx| {
-            let ms: u32 = id.parse().unwrap_or(0);
-            if let Some(o) = &mut s.es.organ {
-                o.release_tail = ms;
-            }
-            s.post(json!({"cmd": "setReleaseTail", "value": ms}));
-        })
-        .build(k, layer);
-    group(k, "RELEASE", select)
+        ))
 }
 
 fn temperament(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
@@ -459,13 +369,14 @@ fn temperament(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .iter()
         .map(|t| SelectOption::new(t.name.clone(), t.title.clone()).detail(t.group.clone()))
         .collect();
-    let select = Select::options("temperament", &options)
+    Select::options("temperament", &options)
         .current(Some(&current))
         .open_state(&s.temperament_picker, |s: &mut State| {
             &mut s.temperament_picker
         })
-        .width(180.0)
+        .width(176.0)
         .max_height(420.0)
+        .help("Temperament")
         .disabled(s.es.organ.is_none())
         .on_choose(|s: &mut State, id: &str, _tx: &mut Tx| {
             if let Some(o) = &mut s.es.organ {
@@ -473,8 +384,7 @@ fn temperament(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             }
             s.post(json!({"cmd": "setTemperament", "name": id}));
         })
-        .build(k, layer);
-    group(k, "TEMPERAMENT", select)
+        .build(k, layer)
 }
 
 fn memory(s: &State, k: &Kit) -> El {
@@ -483,24 +393,25 @@ fn memory(s: &State, k: &Kit) -> El {
             .as_ref()
             .map_or((0, false), |o| (o.setter_position, o.setter_active));
     let set = Button::new("Set")
-        .control_size(ControlSize::Small)
         .variant(if active {
             ButtonVariant::Submit
         } else {
-            ButtonVariant::Outline
+            ButtonVariant::Ghost
         })
         .pressed(active)
-        .help("Store the registration in the next piston pressed (also: hold Shift)")
+        .help("Store the stops in the next piston pressed (or hold Shift)")
         .disabled(s.es.organ.is_none())
         .on_press(|s: &mut State| s.post(json!({"cmd": "toggleSetter"})))
         .build(k);
-    let body = row()
-        .gap(6.0)
+    row()
+        .gap(4.0)
         .center_y()
+        .child(caption(k, "Memory"))
         .child(stepper(
             k,
             "memory",
             format!("{:03}", pos),
+            "Combination memory level",
             |s, _| {
                 if let Some(o) = &mut s.es.organ {
                     o.setter_position = (o.setter_position - 1).max(0);
@@ -516,36 +427,116 @@ fn memory(s: &State, k: &Kit) -> El {
                 }
             },
         ))
-        .child(set);
-    group(k, "MEMORY", body)
+        .child(set)
+}
+
+/// A pressable status: a light and a few words, opening the matching settings.
+fn status(k: &Kit, key: &str, light: El, label: El, help: String, section: &'static str) -> El {
+    row()
+        .key(key.to_owned())
+        .h(30.0)
+        .px(10.0)
+        .gap(8.0)
+        .center_y()
+        .radius(8.0)
+        .hover_fill(k.c.hover)
+        .press_fill(k.c.pressed)
+        .role("button")
+        .focusable(true)
+        .help(help)
+        .on_press(move |s: &mut State, tx: &mut Tx| crate::settings::open(s, section, tx))
+        .child(light)
+        .child(label)
+}
+
+/// Whether the organ is heard: the output and how quickly it answers.
+fn audio_status(s: &State, k: &Kit) -> El {
+    let sound = &s.es.sound;
+    let (color, words, faint) = if s.engine.is_none() {
+        (k.c.text_faint, "Starting…".to_owned(), true)
+    } else if sound.open {
+        (
+            Color::srgb(style::OK),
+            format!(
+                "{}  {}",
+                names::audio_short(&sound.device),
+                crate::settings::latency_text(s)
+            ),
+            false,
+        )
+    } else {
+        (Color::srgb(style::BAD), "No sound".to_owned(), false)
+    };
+    let help = if sound.open {
+        format!(
+            "{}: {} samples at {} kHz. Click for audio settings.",
+            if sound.device.is_empty() {
+                "System default"
+            } else {
+                &sound.device
+            },
+            sound.samples_per_buffer,
+            sound.sample_rate as f32 / 1000.0
+        )
+    } else {
+        "Click to see why, in the audio settings".to_owned()
+    };
+    status(
+        k,
+        "status-audio",
+        style::dot(color, 8.0),
+        text(words)
+            .font(k.ty.ui)
+            .color(if faint { k.c.text_faint } else { k.c.text_base }),
+        help,
+        "audio",
+    )
+}
+
+/// Whether a keyboard plays: its name, and a light at each key.
+fn midi_status(s: &State, k: &Kit) -> El {
+    let keyboards = crate::names::distinct_devices(&s.es.midi.active_inputs);
+    let (words, color) = match keyboards.len() {
+        0 => ("No keyboard".to_owned(), k.c.text_muted),
+        1 => (keyboards[0].clone(), k.c.text_base),
+        n => (format!("{} keyboards", n), k.c.text_base),
+    };
+    let help = if keyboards.is_empty() {
+        "No MIDI keyboard is on. Click for MIDI settings.".to_owned()
+    } else {
+        format!("{}. Click for MIDI settings.", keyboards.join(", "))
+    };
+    status(
+        k,
+        "status-midi",
+        style::led(Color::srgb(0x4C9AFF), 8.0, &s.meters.midi),
+        text(words)
+            .font(k.ty.ui)
+            .color(color)
+            .truncate()
+            .max_w(160.0),
+        help,
+        "midi",
+    )
 }
 
 pub fn view(s: &State, cx: &mut Cx<State>, layer: &mut Vec<El>) -> El {
     let k = style::kit(cx.system_dark());
     let sidebar = IconButton::new(&icons::SIDEBAR)
         .variant(IconButtonVariant::GhostMuted)
-        .help("Show or hide the sidebar (Ctrl+B)")
+        .help("Sidebar (Ctrl+B)")
         .pressed(s.sidebar)
         .on_press(|s: &mut State| s.sidebar = !s.sidebar)
         .build(k);
     let panic = IconButton::new(&icons::PANIC)
-        .variant(IconButtonVariant::GhostDanger)
-        .help("Panic: silence everything and restart the audio (Esc)")
+        .variant(IconButtonVariant::GhostMuted)
+        .help("Panic: stop every sound (Esc)")
         .on_press(|s: &mut State| s.post(json!({"cmd": "panic"})))
         .build(k);
-    let shortcut = |label: &str, glyph: &'static rune::Icon, section: &'static str, help: &str| {
-        Button::new(label.to_owned())
-            .control_size(ControlSize::Small)
-            .variant(ButtonVariant::Outline)
-            .leading(style::glyph(glyph, 14.0, k.c.icon_base))
-            .help(help.to_owned())
-            .on_press(move |s: &mut State, tx: &mut Tx| crate::settings::open(s, section, tx))
-            .build(k)
-    };
     let settings = IconButton::new(&icons::SETTINGS)
         .variant(IconButtonVariant::GhostMuted)
-        .help("Settings")
-        .on_press(|s: &mut State, tx: &mut Tx| crate::settings::open(s, "general", tx))
+        .help("Settings (Ctrl+,)")
+        .on_press(|s: &mut State, tx: &mut Tx| crate::settings::open(s, "audio", tx))
         .build(k);
 
     let left = row()
@@ -555,50 +546,36 @@ pub fn view(s: &State, cx: &mut Cx<State>, layer: &mut Vec<El>) -> El {
         .child(sidebar)
         .child(app_menu(s, k, layer))
         .child(organ_switcher(s, k, layer));
-    // what fits: the volume and transpose always, then the rest as the window widens
+
+    // what fits: the volume always, then the rest as the window widens
     let width = cx.layout_size("toolbar").map_or(1400.0, |z| z[0]);
-    let mut controls = row()
-        .gap(0.0)
-        .center_y()
-        .child(volume(s, k))
-        .child(divider(k))
-        .child(transpose(s, k));
-    if width >= 1100.0 {
-        controls = controls.child(divider(k)).child(release(s, k, layer));
+    let mut controls = row().gap(24.0).center_y().child(volume(s, k));
+    if width >= 1040.0 {
+        controls = controls.child(transpose(s, k));
     }
-    if width >= 1000.0 {
-        controls = controls.child(divider(k)).child(temperament(s, k, layer));
+    if width >= 1220.0 {
+        controls = controls.child(temperament(s, k, layer));
     }
-    if width >= 1300.0 {
-        controls = controls.child(divider(k)).child(memory(s, k));
+    if width >= 1480.0 {
+        controls = controls.child(memory(s, k));
     }
     let right = row()
-        .gap(6.0)
+        .gap(2.0)
         .center_y()
-        .pr(10.0)
+        .pr(8.0)
+        .child(audio_status(s, k))
+        .child(midi_status(s, k))
+        .child(el().w(8.0))
         .child(panic)
-        .child(shortcut(
-            "MIDI",
-            &icons::KEYBOARD,
-            "midi",
-            "MIDI devices and settings",
-        ))
-        .child(shortcut(
-            "Audio",
-            &icons::SPEAKER,
-            "audio",
-            "Audio output and engine settings",
-        ))
         .child(settings);
     row()
         .key("toolbar")
         .w_full()
-        .h(56.0)
+        .h(52.0)
         .center_y()
         .fill(k.c.bg_deep)
-        .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_weak)
         .child(left)
-        .child(el().grow(1.0).min_w(8.0))
+        .child(el().grow(1.0).min_w(16.0))
         .child(
             el().key("toolbar-controls")
                 .shrink()
@@ -606,10 +583,9 @@ pub fn view(s: &State, cx: &mut Cx<State>, layer: &mut Vec<El>) -> El {
                 .clip_x()
                 .child(controls),
         )
-        .child(el().grow(1.0).min_w(8.0))
+        .child(el().grow(1.0).min_w(16.0))
         .child(right)
 }
-
 pub fn open_organ_file(s: &mut State, tx: &mut Tx) {
     let dir = s.call(json!({"cmd": "combinationsDir"}))["organs"]
         .as_str()
