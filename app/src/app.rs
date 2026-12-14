@@ -211,6 +211,8 @@ pub struct State {
     pub stops: Option<Value>,
     pub midi_objects: Option<Value>,
     pub midi_objects_filter: rune::TextEdit,
+    /// Whether the window keeps the screen awake, as last told to the platform
+    pub keep_awake: Option<bool>,
     pub release_picker: rune_kit::SelectState,
     pub temperament_picker: rune_kit::SelectState,
     pub library_filter: rune::TextEdit,
@@ -258,6 +260,7 @@ impl State {
             stops: None,
             midi_objects: None,
             midi_objects_filter: rune::TextEdit::new(""),
+            keep_awake: None,
             release_picker: Default::default(),
             temperament_picker: Default::default(),
             library_filter: rune::TextEdit::new(""),
@@ -295,6 +298,9 @@ impl State {
     fn engine_started(&mut self, engine: Engine, tx: &mut Tx) {
         self.meter_thread = Meters::run(self.meters.clone(), engine.clone());
         self.engine = Some(engine);
+        if let Some(e) = self.engine.clone() {
+            self.settings.reload(&e);
+        }
         self.refresh_state();
         self.refresh_organs();
         self.refresh_temperaments();
@@ -734,6 +740,20 @@ impl State {
             Ok(None) => s.post(json!({"cmd": "finishRename", "file": file, "delete": true})),
             Err(_) => s.post(json!({"cmd": "finishRename", "file": file})),
         });
+    }
+
+    /// Keeps the screen awake while the window shows, as the settings say (awake until they
+    /// are read).
+    pub fn apply_keep_awake(&mut self, tx: &mut Tx) {
+        let want = self
+            .settings
+            .get("keepScreenAwake")
+            .as_bool()
+            .unwrap_or(true);
+        if self.keep_awake != Some(want) {
+            tx.set_keep_awake(want);
+            self.keep_awake = Some(want);
+        }
     }
 
     /// Expires notices; returns whether any went.

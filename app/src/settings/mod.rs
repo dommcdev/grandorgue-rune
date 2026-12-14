@@ -99,8 +99,6 @@ pub struct SettingsUi {
     pub new_group: TextEdit,
     /// Pages whose Advanced part is open
     pub advanced_open: HashSet<String>,
-    /// Other disclosures that are open ("faster", ...)
-    pub open: HashSet<String>,
     /// "Another device" is chosen in the output list
     pub other_device: bool,
     /// MIDI events counted per device the last time they were read

@@ -18,8 +18,12 @@ use crate::ui::style;
 pub const JACK_DEVICE: &str = "Jack: Native Output";
 
 /// The latency choices: (name, samples per buffer, desired latency in ms).
-const PRESETS: [(&str, u64, u64); 3] =
-    [("Fast", 256, 10), ("Balanced", 512, 25), ("Safe", 1024, 50)];
+const PRESETS: [(&str, u64, u64); 4] = [
+    ("Fastest", 128, 5),
+    ("Fast", 256, 10),
+    ("Balanced", 512, 25),
+    ("Safe", 1024, 50),
+];
 
 const OUTPUT_WORDS: &str =
     "output device sound card speakers headphones interface jack pipewire alsa default";
@@ -56,8 +60,17 @@ fn apply_output(s: &mut State, request: Value) {
     s.refresh_state();
 }
 
-/// Plays through JACK at the server's own rate and buffer size, which JACK requires.
+/// Plays through JACK. The engine takes the server's sample rate (and a JACK server's buffer
+/// size) by itself; PipeWire plays at the buffer size GrandOrgue asks for.
 pub fn use_jack(s: &mut State) {
+    s.settings.other_device = false;
+    let info = device_info(s, JACK_DEVICE);
+    apply_output(s, json!({"cmd": "setOutputDevice", "device": JACK_DEVICE, "info": info}));
+    refresh_jack(s);
+}
+
+/// Takes the JACK server's format outright, when it refused GrandOrgue's.
+fn match_jack(s: &mut State) {
     refresh_jack(s);
     let jack = s.settings.jack.clone().unwrap_or(Value::Null);
     let mut request = json!({"cmd": "setOutputDevice", "device": JACK_DEVICE, "info": device_info(s, JACK_DEVICE)});
@@ -171,7 +184,7 @@ fn notices(s: &State, k: &Kit) -> Vec<El> {
                         sound.samples_per_buffer
                     )
                 })
-                .action(button(k, "Use JACK's settings", use_jack))
+                .action(button(k, "Use JACK's settings", match_jack))
         } else if error.contains("not found") {
             Callout::danger()
                 .title("The output device isn't connected")
@@ -184,21 +197,6 @@ fn notices(s: &State, k: &Kit) -> Vec<El> {
                 .action(button(k, "Try again", refresh_devices))
         };
         out.push(callout.build(k));
-    } else if sound.open
-        && is_jack(&sound.device)
-        && jack_samples > 0
-        && jack_samples != sound.samples_per_buffer
-    {
-        out.push(
-            Callout::info()
-                .title(format!("JACK now plays {jack_samples} samples at a time"))
-                .description(format!(
-                    "GrandOrgue still works in blocks of {}, so it answers no faster.",
-                    sound.samples_per_buffer
-                ))
-                .action(button(k, "Match JACK", use_jack))
-                .build(k),
-        );
     }
     out
 }
@@ -391,33 +389,28 @@ fn output(s: &State, k: &Kit, layer: &mut Vec<El>) -> Group {
 
 fn latency(s: &State, k: &Kit) -> Group {
     let sound = &s.es.sound;
-    if is_jack(&sound.device) {
-        let samples = match jack_value(s, "samplesPerBuffer") {
-            0 => sound.samples_per_buffer,
-            n => n,
-        };
+    let on_jack = is_jack(&sound.device);
+    // a JACK server plays at its own size; PipeWire at the size GrandOrgue asks for
+    if on_jack && !pipewire(s) && jack_available(s) {
+        let samples = jack_value(s, "samplesPerBuffer").max(1);
         let rate = match jack_value(s, "sampleRate") {
             0 => sound.sample_rate,
             n => n,
         };
-        let by = if pipewire(s) { "PipeWire" } else { "JACK" };
         let value = text(ms_text(ms(samples, rate)))
             .font(k.ty.body_medium)
             .color(k.c.text_base);
-        let mut rows = vec![row_sub(
-            k,
-            "Delay",
-            &format!(
-                "Set by {by}: {samples} samples at {} kHz",
-                rate as f32 / 1000.0
-            ),
-            value,
-            LATENCY_WORDS,
-        )];
-        if pipewire(s) && samples > 256 {
-            rows.push(faster_with_pipewire(s, k));
-        }
-        return Group::new("Latency", rows);
+        return Group::new(
+            "Latency",
+            vec![row_sub(
+                k,
+                "Delay",
+                &format!("Set by JACK: {samples} samples at {} kHz", rate as f32 / 1000.0),
+                value,
+                LATENCY_WORDS,
+            )],
+        )
+        .hint(style::hint(k, "Change it in the JACK server's own settings."));
     }
     let current = sound.samples_per_buffer as u64;
     let labels: Vec<&str> = PRESETS.iter().map(|p| p.0).collect();
@@ -432,69 +425,26 @@ fn latency(s: &State, k: &Kit) -> Group {
         .build(k);
     let sub = match selected {
         Some(_) => format!("{} now", latency_text(s)),
-        None => format!(
-            "{} now, with {current} samples set under Advanced",
-            latency_text(s)
-        ),
+        None => format!("{} now, with {current} samples set under Advanced", latency_text(s)),
     };
-    Group::new(
-        "Latency",
-        vec![row_sub(k, "Speed", &sub, segmented, LATENCY_WORDS)],
-    )
-    .hint(style::hint(
-        k,
-        "Fast answers soonest. If you hear crackles, choose Balanced or Safe.",
-    ))
-}
-
-/// How to have PipeWire run faster, for those who want it.
-fn faster_with_pipewire(s: &State, k: &Kit) -> Row {
-    const COMMAND: &str = "pw-metadata -n settings 0 clock.force-quantum 256";
-    let open = s.settings.open.contains("faster");
-    let code = row()
-        .w_full()
-        .gap(8.0)
-        .center_y()
-        .px(12.0)
-        .py(8.0)
-        .radius(8.0)
-        .fill(k.c.bg_base)
-        .child(
-            text(COMMAND)
-                .font(k.ty.mono)
-                .color(k.c.text_base)
-                .grow(1.0)
-                .selectable(true),
+    let environment = s
+        .settings
+        .jack
+        .as_ref()
+        .and_then(|j| j["environmentLatency"].as_str())
+        .unwrap_or("")
+        .to_owned();
+    let hint = if on_jack && !environment.is_empty() {
+        format!(
+            "PIPEWIRE_LATENCY={environment} is set where GrandOrgue was started, so PipeWire plays at that instead."
         )
-        .child(
-            Button::new("Copy")
-                .variant(ButtonVariant::Ghost)
-                .on_press(|_: &mut State, tx: &mut Tx| tx.copy(COMMAND.to_owned()))
-                .build(k),
-        );
-    let body = col()
-        .w_full()
-        .gap(10.0)
-        .pt(6.0)
-        .child(style::dim_text(
-            k,
-            "PipeWire plays every program in the same blocks. To use 256 samples (about 5 ms) until the computer restarts, run this in a terminal, then press Match JACK.",
-        ))
-        .child(code)
-        .child(row().child(button(k, "Match JACK", use_jack)));
-    let header = style::disclosure(k, "faster", "Make it faster", open).on_press(|s: &mut State| {
-        if !s.settings.open.remove("faster") {
-            s.settings.open.insert("faster".into());
-        }
-    });
-    let mut el = col().w_full().px(10.0).py(6.0).child(row().child(header));
-    if open {
-        el = el.child(body.px(6.0).pb(8.0));
-    }
-    Row {
-        words: format!("Make it faster quantum pipewire {LATENCY_WORDS}"),
-        el,
-    }
+    } else if on_jack {
+        "While GrandOrgue is open, PipeWire plays every program at this speed. If you hear crackles, choose a slower one.".into()
+    } else {
+        "Faster answers sooner. If you hear crackles, choose a slower one.".into()
+    };
+    Group::new("Latency", vec![row_sub(k, "Speed", &sub, segmented, LATENCY_WORDS)])
+        .hint(style::hint(k, hint))
 }
 
 fn advanced(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<Group> {
@@ -545,7 +495,17 @@ fn advanced(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<Group> {
             ),
         ],
     );
-    vec![format, systems(s, k), channels(s, k)]
+    let connect = Group::new(
+        "JACK",
+        vec![row_help(
+            k,
+            "Connect to the speakers",
+            "Connect GrandOrgue's JACK outputs to the default output when it starts. Turn off to connect them yourself.",
+            rows::toggle(s, k, "jackConnectOutputs", "Connect to the speakers"),
+            "jack connect outputs route pw-link patchbay",
+        )],
+    );
+    vec![format, connect, systems(s, k), channels(s, k)]
 }
 
 /// The audio systems each sound library offers, to hide what isn't wanted.

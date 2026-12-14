@@ -28,6 +28,7 @@ fn poll(s: &mut State, now: f64, tx: &mut Tx) -> bool {
     let events = s.apply_events(tx);
     let notices = s.expire_notices(now, tx);
     let lights = settings::poll_midi(s, now, tx);
+    s.apply_keep_awake(tx);
     events || notices || lights
 }
 

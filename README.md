@@ -24,6 +24,12 @@ over.
   match it), a speed (Fast, Balanced or Safe, in milliseconds), and the
   keyboard for each manual by pressing one of its keys. Problems come with a
   button that fixes them.
+- **JACK without the fiddling.** On PipeWire, GrandOrgue asks for the speed
+  you choose (Fastest is 128 samples) while it is open, as `PIPEWIRE_LATENCY`
+  in a launcher would; with a JACK server it plays at the server's block size
+  instead of refusing to start. It connects its outputs to the default output
+  by itself, and keeps the screen awake while it is open (both can be turned
+  off).
 - **First-run setup.** Three steps: where the sound goes, which keyboard plays
   which manual, and a check that all three work. Run it again from the menu.
 - **Hauptwerk organs.** Unencrypted Hauptwerk organ definitions

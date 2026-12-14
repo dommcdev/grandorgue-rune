@@ -36,6 +36,18 @@ fn startup(s: &State, k: &Kit, layer: &mut Vec<El>) -> Group {
     )
 }
 
+fn playing(s: &State, k: &Kit) -> Group {
+    Group::new(
+        "While playing",
+        vec![row_of(
+            k,
+            "Keep the screen awake",
+            rows::toggle(s, k, "keepScreenAwake", "Keep the screen awake"),
+            "screen sleep idle inhibit display dim lock screensaver",
+        )],
+    )
+}
+
 fn metronome(s: &State, k: &Kit, layer: &mut Vec<El>) -> Group {
     let mut list = vec![
         row_of(
@@ -166,7 +178,7 @@ fn advanced(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<Group> {
 pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> Page {
     Page {
         notices: Vec::new(),
-        groups: vec![startup(s, k, layer), metronome(s, k, layer)],
+        groups: vec![startup(s, k, layer), playing(s, k), metronome(s, k, layer)],
         advanced: advanced(s, k, layer),
     }
 }
