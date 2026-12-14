@@ -1,10 +1,11 @@
-# Builds the AppImage and attaches it to each published release.
-# Make a release with `bun scripts/release.ts 0.2.0`.
+# Builds the AppImage for each version tag, attaches it to the tag's draft
+# release and then publishes the release, so the latest release always has an
+# AppImage for install.sh. Make a release with `bun scripts/release.ts 0.2.0`.
 name: Release
 
 on:
-  release:
-    types: [published]
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
@@ -22,7 +23,7 @@ jobs:
   appimage:
     runs-on: ubuntu-22.04
     env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,7 +51,11 @@ jobs:
       - name: Build the AppImage
         run: build-scripts/for-linux/build-appimage.sh -DwxWidgets_CONFIG_EXECUTABLE="$WX_PREFIX/bin/wx-config"
 
-      - name: Upload to the release
+      - name: Attach to the release and publish it
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" build/appimage/GrandOrgue_Rune-x86_64.AppImage --clobber
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" --draft --title "GrandOrgue Rune $TAG" --generate-notes
+          gh release upload "$TAG" build/appimage/GrandOrgue_Rune-x86_64.AppImage --clobber
+          gh release edit "$TAG" --draft=false --latest

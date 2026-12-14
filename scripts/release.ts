@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 /** `bun scripts/release.ts 0.2.0`: bump the version, commit, tag, push and
- * publish a GitHub release. Publishing starts .github/workflows/release.yml,
- * which builds the AppImage and attaches it to the release.
+ * draft a GitHub release. The tag starts .github/workflows/release.yml, which
+ * builds the AppImage, attaches it to the draft and publishes the release, so
+ * install.sh never finds a latest release without an AppImage.
  */
 import { $ } from 'bun';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -27,6 +28,6 @@ await replace('app/Cargo.lock', /(name = "grandorgue"\nversion = )"[^"]*"/, `$1"
 await $`git commit -am ${`Released ${tag}`}`;
 await $`git tag ${tag}`;
 await $`git push origin main ${tag}`;
-await $`gh release create ${tag} --title ${tag} --generate-notes`;
-console.log(`Published ${tag}. The AppImage is attached once the Release workflow finishes:`);
+await $`gh release create ${tag} --draft --title ${`GrandOrgue Rune ${tag}`} --generate-notes`;
+console.log(`Drafted ${tag}. The Release workflow attaches the AppImage and publishes it:`);
 console.log((await $`gh repo view --json url -q .url`.text()).trim() + '/actions/workflows/release.yml');
