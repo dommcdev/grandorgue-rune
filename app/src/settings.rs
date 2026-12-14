@@ -498,7 +498,7 @@ fn audio(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<(String, Vec<Row>)> {
                 layer,
                 "samplesPerBuffer",
                 "Buffer size",
-                "Smaller buffers respond faster but need a faster computer",
+                "Smaller buffers respond faster but need a faster computer. With JACK (native), PipeWire is asked for this size; a JACK server keeps its own",
                 &buffers,
             ),
             latency_row,
@@ -509,6 +509,34 @@ fn audio(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<(String, Vec<Row>)> {
     let mut apis = Vec::new();
     for port in audio["ports"].as_array().into_iter().flatten() {
         let port_name = port["port"].as_str().unwrap_or("").to_owned();
+        // a backend without APIs of its own (GrandOrgue's native JACK client, PortAudio)
+        if port["apis"].as_array().is_none_or(|a| a.is_empty()) {
+            let on = port["enabled"].as_bool().unwrap_or(true);
+            let p = port_name.clone();
+            let control = Switch::new(on)
+                .label(port_name.clone())
+                .hide_label()
+                .on_toggle(move |s: &mut State| {
+                    let mut ports = s.settings.audio["ports"].clone();
+                    for port in ports.as_array_mut().into_iter().flatten() {
+                        if port["port"] == json!(p) {
+                            port["enabled"] = json!(!on);
+                        }
+                    }
+                    let answer = s.act(json!({"cmd": "setAudio", "ports": ports}));
+                    if answer.get("devices").is_some() {
+                        s.settings.audio = answer;
+                    }
+                    s.settings.devices = None;
+                    refresh_devices(s);
+                })
+                .build(k);
+            let (label, description) = match port_name.as_str() {
+                "Jack" => ("JACK (native)", "GrandOrgue's own JACK client, for jackd or PipeWire"),
+                _ => (port_name.as_str(), "Its devices for every audio system it supports"),
+            };
+            apis.push(row_of(k, label, description, control));
+        }
         for api in port["apis"].as_array().into_iter().flatten() {
             let api_name = api["api"].as_str().unwrap_or("").to_owned();
             let on = api["enabled"].as_bool().unwrap_or(true)
