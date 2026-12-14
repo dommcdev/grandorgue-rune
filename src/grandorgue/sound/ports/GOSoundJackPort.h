@@ -41,15 +41,13 @@ private:
   // of one engine period (samples per buffer) is what
   // GOSoundPort::AudioCallback() fills
   GOSoundBufferPlanarManaged m_GoBuffer;
-  // JACK periods may differ from the engine's and change while playing
-  // (PipeWire changes its quantum as other clients come and go). The engine
-  // renders whole periods into this FIFO and each JACK period takes the
-  // frames it needs from its start, so it holds less than one engine period
-  // between JACK periods
+  // The JACK buffer size matches the engine's when the port opens, but may
+  // change while it plays (PipeWire changes its quantum as other clients come
+  // and go). The engine renders whole periods into this FIFO and each JACK
+  // period takes the frames it needs from its start, so it holds less than
+  // one engine period between JACK periods
   GOSoundBufferPlanarManaged m_Fifo;
   unsigned m_NFifoFrames = 0;
-  // PipeWire's libjack, whose quantum follows what its clients ask for
-  bool m_IsPipeWire = false;
   bool m_IsOpen = false;
   bool m_IsStarted = false;
 

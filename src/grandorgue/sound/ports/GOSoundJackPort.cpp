@@ -131,7 +131,7 @@ void GOSoundJackPort::Open() {
       "Unique name `%s' assigned", jack_get_client_name(mp_JackClient));
 
   const jack_nframes_t sampleRate = jack_get_sample_rate(mp_JackClient);
-  const char *pVersion = jack_get_version_string();
+  const jack_nframes_t samplesPerBuffer = jack_get_buffer_size(mp_JackClient);
 
   if (sampleRate != m_SampleRate)
     throw wxString::Format(
@@ -139,13 +139,12 @@ void GOSoundJackPort::Open() {
       "GrandOrgue audio settings.",
       m_Name,
       sampleRate);
-  // A buffer size other than the engine's is bridged by m_Fifo
-  m_IsPipeWire = pVersion && std::strstr(pVersion, "PipeWire");
-  wxLogDebug(
-    "JACK %s: %u frames a period, the engine renders %u",
-    pVersion ? pVersion : "",
-    (unsigned)jack_get_buffer_size(mp_JackClient),
-    m_SamplesPerBuffer);
+  if (samplesPerBuffer != m_SamplesPerBuffer)
+    throw wxString::Format(
+      "Device %s wants a different samples per buffer settings: %d.\nPlease "
+      "adjust the GrandOrgue audio settings.",
+      m_Name,
+      samplesPerBuffer);
 
   char portName[32];
 
@@ -169,7 +168,8 @@ void GOSoundJackPort::Open() {
   jack_on_shutdown(mp_JackClient, &jackShutdownCallback, this);
 
   m_GoBuffer.Resize(m_Channels, m_SamplesPerBuffer);
-  // a JACK period, plus what is left of the last engine period
+  // a JACK period, plus what is left of the last engine period (the buffer
+  // size matches when the port opens, but may change while it plays)
   m_Fifo.Resize(m_Channels, MAX_JACK_FRAMES + m_SamplesPerBuffer);
   m_NFifoFrames = 0;
 
@@ -182,12 +182,6 @@ void GOSoundJackPort::StartStream() {
   m_IsStarted = true;
   if (jack_activate(mp_JackClient))
     throw wxString::Format("Cannot activate the JACK client");
-  // PipeWire runs its graph at the quantum its clients ask for, so ask for
-  // the configured buffer size. A JACK server keeps the buffer size it was
-  // started with: that is the user's choice for every client, and m_Fifo
-  // bridges it
-  if (m_IsPipeWire && jack_get_buffer_size(mp_JackClient) != m_SamplesPerBuffer)
-    jack_set_buffer_size(mp_JackClient, m_SamplesPerBuffer);
 }
 
 wxString GOSoundJackPort::getName() {
