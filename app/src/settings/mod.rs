@@ -10,7 +10,7 @@ mod sound;
 
 use std::collections::{HashMap, HashSet};
 
-use rune::{col, el, row, text_input, Cx, El, ScrollSpec, TextEdit, Tx};
+use rune::{col, el, row, text, text_input, Cx, El, Icon, ScrollSpec, TextEdit, Tx};
 use rune_kit::{Kit, SegmentedControl, SelectState};
 use serde_json::{json, Map, Value};
 
@@ -23,19 +23,19 @@ use crate::workspace::Tab;
 pub use audio::latency_text;
 pub use midi::{on_learn_event, stop_learning, Manual};
 
-/// The parts of the Audio and MIDI pages the first-run setup shows.
+/// Controls shared with first-run setup.
 pub mod essentials {
-    pub use super::general::organs_folder;
     pub use super::audio::essentials as audio;
+    pub use super::general::organs_folder;
     pub use super::midi::essentials as midi;
 }
 
-/// The pages, in order: (key, title).
-pub const PAGES: &[(&str, &str)] = &[
-    ("audio", "Audio"),
-    ("midi", "MIDI"),
-    ("sound", "Sound"),
-    ("general", "General"),
+/// Key, title, compact label and icon, shared by navigation and search.
+const PAGES: &[(&str, &str, &str, &Icon)] = &[
+    ("audio", "Audio output", "Audio", &icons::VOLUME),
+    ("midi", "MIDI keyboards", "MIDI", &icons::MIDI),
+    ("sound", "Organ sound", "Sound", &icons::MUSIC),
+    ("general", "General", "General", &icons::SETTINGS),
 ];
 
 /// One setting as a page shows it, with the words a search finds it by.
@@ -306,22 +306,76 @@ fn search_field(s: &State, k: &Kit) -> El {
         )
 }
 
+fn choose_page(s: &mut State, key: &str) {
+    s.settings.filter = TextEdit::new("");
+    s.settings.section = key.into();
+    page_shown(s);
+}
+
+fn navigation(s: &State, k: &Kit) -> El {
+    let mut nav = col()
+        .w(240.0)
+        .gap(6.0)
+        .pt(28.0)
+        .child(style::page_title(k, "Settings"))
+        .child(el().h(8.0))
+        .child(search_field(s, k))
+        .child(el().h(8.0));
+    for &(key, title, _, icon) in PAGES {
+        let active = s.settings.filter.text.trim().is_empty() && key == s.settings.section;
+        nav = nav.child(
+            row()
+                .key(format!("settings-{key}"))
+                .role("button")
+                .label(title)
+                .checked(active)
+                .focusable(true)
+                .on_press(move |s: &mut State| choose_page(s, key))
+                .w_full()
+                .h(38.0)
+                .radius(8.0)
+                .px(12.0)
+                .gap(12.0)
+                .center_y()
+                .fill(if active {
+                    k.c.surface_hover
+                } else {
+                    rune::Color::TRANSPARENT
+                })
+                .hover_fill(k.c.hover)
+                .press_fill(k.c.pressed)
+                .child(style::glyph(
+                    icon,
+                    16.0,
+                    if active {
+                        k.c.icon_accent
+                    } else {
+                        k.c.icon_muted
+                    },
+                ))
+                .child(text(title).font(k.ty.ui_medium).color(k.c.text_base)),
+        );
+    }
+    el().w(240.0)
+        .h_full()
+        .scroll(ScrollSpec::default())
+        .child(nav)
+}
+
 fn tabs(s: &State, k: &Kit) -> El {
-    let labels: Vec<&str> = PAGES.iter().map(|(_, t)| *t).collect();
+    let labels: Vec<&str> = PAGES.iter().map(|p| p.2).collect();
     let searching = !s.settings.filter.text.trim().is_empty();
     let selected = if searching {
         None
     } else {
-        PAGES.iter().position(|(key, _)| *key == s.settings.section)
+        PAGES.iter().position(|p| p.0 == s.settings.section)
     };
     SegmentedControl::new(&labels, selected)
         .as_tabs()
         .fit()
         .label("Settings pages")
         .on_pick(|s: &mut State, i: usize, _tx: &mut Tx| {
-            s.settings.filter = TextEdit::new("");
-            s.settings.section = PAGES[i].0.into();
-            page_shown(s);
+            choose_page(s, PAGES[i].0);
         })
         .build(k)
 }
@@ -334,7 +388,7 @@ fn search_results(s: &State, k: &Kit, layer: &mut Vec<El>, query: &str) -> El {
         .map(String::from)
         .collect();
     let mut groups = Vec::new();
-    for (key, title) in PAGES {
+    for &(key, title, _, _) in PAGES {
         let page = page(s, k, layer, key);
         for (g, advanced) in page
             .groups
@@ -374,22 +428,38 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     let mut layer = Vec::new();
     let query = s.settings.filter.text.trim().to_owned();
 
-    let header = row()
-        .w_full()
-        .gap(16.0)
-        .center_y()
-        .child(style::page_title(k, "Settings"))
-        .child(el().grow(1.0))
-        .child(search_field(s, k));
+    // A split or popped-out tab can be much narrower than the main window.
+    let width = cx.layout_size("settings").map_or(1000.0, |size| size[0]);
+    let wide = width >= 920.0;
+    let title = if query.is_empty() {
+        PAGES
+            .iter()
+            .find(|p| p.0 == s.settings.section)
+            .map_or("Settings", |p| p.1)
+    } else {
+        "Search results"
+    };
     let mut body = col()
         .w_full()
         .max_w(720.0)
-        .px(32.0)
+        .px(if width < 640.0 { 16.0 } else { 32.0 })
         .pt(28.0)
         .pb(48.0)
-        .gap(20.0)
-        .child(header)
-        .child(tabs(s, k));
+        .gap(20.0);
+    body = if wide {
+        body.child(style::page_title(k, title))
+    } else if width >= 640.0 {
+        body.child(
+            row()
+                .w_full()
+                .center_y()
+                .child(tabs(s, k))
+                .child(el().grow(1.0))
+                .child(search_field(s, k)),
+        )
+    } else {
+        body.child(search_field(s, k)).child(tabs(s, k))
+    };
 
     if !s.settings.loaded {
         body = body.child(style::dim_text(k, "Loading…"));
@@ -405,30 +475,45 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         if !page.advanced.is_empty() {
             let open = s.settings.advanced_open.contains(&section);
             let toggle_key = section.clone();
-            body = body.child(
-                row().w_full().child(
-                    style::disclosure(k, "settings-advanced", "Advanced", open).on_press(move |s: &mut State| {
+            body = body.child(row().w_full().child(
+                style::disclosure(k, "settings-advanced", "Advanced", open).on_press(
+                    move |s: &mut State| {
                         if !s.settings.advanced_open.remove(&toggle_key) {
                             s.settings.advanced_open.insert(toggle_key.clone());
                         }
-                    }),
+                    },
                 ),
-            );
+            ));
             if open {
                 body = body.child(groups_view(k, page.advanced));
             }
         }
     }
 
-    let content = el()
-        .key("settings-content")
+    let section = if !wide || query.is_empty() {
+        s.settings.section.as_str()
+    } else {
+        "search"
+    };
+    let content = row()
         .w_full()
+        .max_w(if wide { 1000.0 } else { 720.0 })
         .h_full()
-        .min_w(0.0)
-        .scroll(ScrollSpec::default())
-        .child(col().w_full().items_center().child(body));
+        .pl(if wide { 16.0 } else { 0.0 })
+        .gap(8.0)
+        .children(wide.then(|| navigation(s, k)))
+        .child(
+            el().key(format!("settings-content-{section}"))
+                .grow(1.0)
+                .min_w(0.0)
+                .h_full()
+                .scroll(ScrollSpec::default())
+                .child(body),
+        );
     rune_kit::root(
-        el().key("settings")
+        col()
+            .key("settings")
+            .items_center()
             .w_full()
             .h_full()
             .fill(k.c.bg_base)

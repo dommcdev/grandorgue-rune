@@ -20,8 +20,9 @@ and saves them as plain text, retaining their existing folder paths.
   and clip lights, transpose, temperament and the combination memory sit in
   the toolbar, beside two lights that say whether sound and keyboards work;
   each opens its settings.
-- **Settings a newcomer can follow.** Four short pages (Audio, MIDI, Sound,
-  General) show what people change; everything else waits under Advanced, and
+- **Settings a newcomer can follow.** The Settings tab has its own sidebar
+  for Audio output, MIDI keyboards, Organ sound and General. In narrow panes
+  the categories move above the controls. Less common options wait under Advanced, and
   the search knows other words for things ("lag", "crackling", "RAM"). Pick an
   output from a short list (JACK is recommended when it is running and set to
   match it), a speed (Fastest, Fast, Balanced or Safe, in milliseconds), and the
