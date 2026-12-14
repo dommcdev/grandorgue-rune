@@ -1,7 +1,8 @@
 #!/bin/bash
-# Installs what building GrandOrgue Rune needs on Ubuntu (CI runs 22.04, so
-# the AppImage asks for no newer glibc than that): the engine's libraries and
-# headers, the Rune interface's, and a stable Rust.
+# Installs what building GrandOrgue Rune needs on Ubuntu 22.04 or later (CI
+# builds the AppImage on 22.04, so it asks for no newer glibc than that, and
+# runs the tests on 24.04): the engine's libraries and headers, the Rune
+# interface's, and a stable Rust.
 
 set -euo pipefail
 

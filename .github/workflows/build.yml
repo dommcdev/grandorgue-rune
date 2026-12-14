@@ -14,8 +14,9 @@ env:
   WX_PREFIX: /home/runner/wxbase
 
 jobs:
+  # The tests use std::format, which needs a newer GCC than 22.04's
   test:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,7 +30,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.WX_PREFIX }}
-          key: wxbase-${{ env.WX_VERSION }}-ubuntu-22.04
+          key: wxbase-${{ env.WX_VERSION }}-ubuntu-24.04
 
       - name: Build static wxBase
         if: steps.wxbase.outputs.cache-hit != 'true'
