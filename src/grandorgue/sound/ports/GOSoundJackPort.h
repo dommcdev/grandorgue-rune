@@ -48,6 +48,9 @@ private:
   // one engine period between JACK periods
   GOSoundBufferPlanarManaged m_Fifo;
   unsigned m_NFifoFrames = 0;
+  // PipeWire's JACK, which plays at the buffer size the port asks for; a
+  // JACK server plays at its own
+  bool m_IsPipeWire = false;
   bool m_IsOpen = false;
   bool m_IsStarted = false;
 
@@ -65,11 +68,22 @@ private:
   bool EnsureFifoFrames(unsigned nFrames);
   /** Drops the first nFrames of the FIFO, moving the rest to its start. */
   void ConsumeFifoFrames(unsigned nFrames);
+  /** Connects the outputs to the default output, as the system's ports. */
+  void ConnectOutputs();
 
 public:
   void Open();
   void StartStream();
+  bool GetDictatedFormat(
+    unsigned &outSampleRate, unsigned &outSamplesPerBuffer) override;
 #endif /* GO_USE_JACK */
+private:
+  bool m_IsToConnectOutputs = true;
+
+public:
+  void SetConnectOutputs(bool isToConnect) override {
+    m_IsToConnectOutputs = isToConnect;
+  }
 
 public:
   void Close();

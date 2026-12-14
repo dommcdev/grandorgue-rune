@@ -143,6 +143,10 @@ public:
   GOSettingEnum<GOInitialLoadType> LoadLastFile;
   GOSettingBool ODFCheck;
   GOSettingBool ODFHw1Check;
+  // connect the JACK outputs to the default output (system:playback_*)
+  GOSettingBool JackConnectOutputs;
+  // keep the display from sleeping while the program is open
+  GOSettingBool KeepScreenAwake;
 
   GOSettingUnsigned LoadChannels;
   GOSettingBool LosslessCompression;

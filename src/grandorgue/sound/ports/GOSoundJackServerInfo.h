@@ -7,6 +7,8 @@
 #ifndef GOSOUNDJACKSERVERINFO_H
 #define GOSOUNDJACKSERVERINFO_H
 
+#include <string>
+
 /**
  * What a running JACK server (jackd, or PipeWire's JACK) plays at, so the
  * interface can offer the native JACK output and set GrandOrgue's sample
@@ -17,6 +19,9 @@ struct GOSoundJackServerInfo {
   bool isPipeWire = false;
   unsigned sampleRate = 0;
   unsigned samplesPerBuffer = 0;
+  // PIPEWIRE_LATENCY as set where the program was started ("" if not set):
+  // it decides what GrandOrgue asks PipeWire for
+  std::string environmentLatency;
 
   /**
    * Asks the running server with a short-lived client; never starts a server.

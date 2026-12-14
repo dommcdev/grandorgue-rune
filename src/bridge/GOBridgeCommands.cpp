@@ -527,7 +527,8 @@ json GOBridge::Dispatch(const json &request) {
          {"available", info.isAvailable},
          {"pipeWire", info.isPipeWire},
          {"sampleRate", info.sampleRate},
-         {"samplesPerBuffer", info.samplesPerBuffer}};
+         {"samplesPerBuffer", info.samplesPerBuffer},
+         {"environmentLatency", info.environmentLatency}};
      }},
 
     /* --- the panels --- */

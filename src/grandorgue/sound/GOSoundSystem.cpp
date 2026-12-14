@@ -8,6 +8,7 @@
 #include "GOSoundSystem.h"
 
 #include <wx/intl.h>
+#include <wx/log.h>
 
 #include "buffer/GOSoundBufferMutable.h"
 #include "config/GOConfig.h"
@@ -66,13 +67,16 @@ void GOSoundSystem::OpenSoundSystem() {
           _("Output device %s not found - no sound output will occur"),
           pNamePattern->GetRegEx());
       mp_SoundPorts[i].reset(pPort);
-      pPort->Init(
-        deviceConfig.GetChannels(),
+      pPort->SetConnectOutputs(m_config.JackConnectOutputs());
+      FollowDictatedFormat(*pPort);
+    }
+    for (unsigned n = mp_SoundPorts.size(), i = 0; i < n; i++)
+      mp_SoundPorts[i]->Init(
+        audio_config[i].GetChannels(),
         GetSampleRate(),
         GetSamplesPerBuffer(),
-        deviceConfig.GetDesiredLatency(),
+        audio_config[i].GetDesiredLatency(),
         i);
-    }
     // Callbacks fired during stream start are no-ops: the audio callback
     // checks m_IsRunning first and exits early while it is false.
     // m_IsRunning is set to true only in StartSoundSystem(), called after
@@ -86,6 +90,31 @@ void GOSoundSystem::OpenSoundSystem() {
       m_LastErrorMessage = msg;
 
     CloseSoundSystem();
+  }
+}
+
+void GOSoundSystem::FollowDictatedFormat(GOSoundPort &port) {
+  unsigned sampleRate = 0;
+  unsigned samplesPerBuffer = 0;
+
+  if (port.GetDictatedFormat(sampleRate, samplesPerBuffer)) {
+    if (sampleRate && sampleRate != GetSampleRate()) {
+      wxLogMessage(
+        _("Playing at %u Hz, as %s does"), sampleRate, port.GetName());
+      m_config.SampleRate(sampleRate);
+      SetSampleRate(sampleRate);
+    }
+    if (
+      samplesPerBuffer >= MIN_N_FRAMES_PER_BUFFER
+      && samplesPerBuffer <= MAX_N_FRAMES_PER_BUFFER
+      && samplesPerBuffer != GetSamplesPerBuffer()) {
+      wxLogMessage(
+        _("Using %u samples per buffer, as %s does"),
+        samplesPerBuffer,
+        port.GetName());
+      m_config.SamplesPerBuffer(samplesPerBuffer);
+      SetSamplesPerBuffer(samplesPerBuffer);
+    }
   }
 }
 

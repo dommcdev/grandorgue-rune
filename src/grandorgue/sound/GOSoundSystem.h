@@ -58,6 +58,8 @@ private:
   void OpenSoundSystem();
   /** Close and delete audio ports, reset meters, mark system as closed */
   void CloseSoundSystem();
+  /** Takes the format a port's server dictates (JACK) rather than failing */
+  void FollowDictatedFormat(GOSoundPort &port);
 
 protected:
   void OnBeforeConnectToEngine() override;

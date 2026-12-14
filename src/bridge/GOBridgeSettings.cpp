@@ -126,6 +126,8 @@ const std::vector<Entry> &entries() {
     /* sound engine */
     number("sampleRate", Effect::SOUND, &GOConfig::SampleRate),
     number("samplesPerBuffer", Effect::SOUND, &GOConfig::SamplesPerBuffer),
+    number("jackConnectOutputs", Effect::SOUND, &GOConfig::JackConnectOutputs),
+    number("keepScreenAwake", Effect::NOW, &GOConfig::KeepScreenAwake),
     number("interpolation", Effect::SOUND, &GOConfig::m_InterpolationType),
     number("concurrency", Effect::SOUND, &GOConfig::Concurrency),
     number("releaseConcurrency", Effect::SOUND, &GOConfig::ReleaseConcurrency),

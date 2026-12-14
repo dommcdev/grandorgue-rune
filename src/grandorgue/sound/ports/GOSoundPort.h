@@ -50,6 +50,19 @@ public:
   virtual void StartStream() = 0;
   virtual void Close() = 0;
 
+  /**
+   * The format a sound server dictates, which the port must play at: its
+   * sample rate, and its samples per buffer (0 when the port can ask the
+   * server for the configured one). False for ports that take the configured
+   * format.
+   */
+  virtual bool GetDictatedFormat(
+    unsigned &outSampleRate, unsigned &outSamplesPerBuffer) {
+    return false;
+  }
+  /** Whether to connect the outputs to the default output, where it applies */
+  virtual void SetConnectOutputs(bool isToConnect) {}
+
   const wxString &GetName();
 
   wxString getPortState();

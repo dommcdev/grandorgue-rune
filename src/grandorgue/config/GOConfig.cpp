@@ -316,6 +316,8 @@ GOConfig::GOConfig(
       GOInitialLoadType::LOAD_LAST_USED),
     ODFCheck(this, GENERAL, wxT("StrictODFCheck"), false),
     ODFHw1Check(this, GENERAL, wxT("ODFHw1Check"), false),
+    JackConnectOutputs(this, GENERAL, wxT("JackConnectOutputs"), true),
+    KeepScreenAwake(this, GENERAL, wxT("KeepScreenAwake"), true),
     LoadChannels(this, GENERAL, wxT("Channels"), 0, 2, 2),
     LosslessCompression(this, GENERAL, wxT("LosslessCompression"), false),
     ManagePolyphony(this, GENERAL, wxT("ManagePolyphony"), true),

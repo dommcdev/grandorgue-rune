@@ -6,6 +6,8 @@
 
 #include "GOSoundJackServerInfo.h"
 
+#include <cstdlib>
+
 #if defined(GO_USE_JACK)
 #if defined(_WIN32) && !defined(WIN32)
 #define WIN32 1
@@ -17,6 +19,9 @@
 
 GOSoundJackServerInfo GOSoundJackServerInfo::query() {
   GOSoundJackServerInfo info;
+  const char *pLatency = std::getenv("PIPEWIRE_LATENCY");
+
+  info.environmentLatency = pLatency ? pLatency : "";
 #if defined(GO_USE_JACK)
   jack_status_t status;
   jack_client_t *pClient

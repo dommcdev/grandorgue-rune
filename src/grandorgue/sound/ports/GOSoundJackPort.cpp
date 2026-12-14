@@ -9,12 +9,18 @@
 // compiled with mingw
 #include "GOSoundJackPort.h"
 
+#include <algorithm>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #include <wx/log.h>
+#include <wx/utils.h>
 
 #include "config/GODeviceNamePattern.h"
 #include "sound/buffer/GOSoundBufferMutableMono.h"
+
+#include "GOSoundJackServerInfo.h"
 
 const wxString GOSoundJackPort::PORT_NAME = wxT("Jack");
 
@@ -32,6 +38,34 @@ GOSoundJackPort::~GOSoundJackPort() { Close(); }
 #define MAX_JACK_FRAMES 8192
 
 static const jack_options_t JACK_OPTIONS = JackNullOption;
+
+/**
+ * Sets an environment variable while it lives, unless it is already set (so
+ * what the user sets, say in a launcher, wins), and removes it again.
+ * PipeWire's JACK reads its client properties from the environment when the
+ * client opens.
+ */
+class EnvironmentOverride {
+private:
+  const wxString m_name;
+  bool m_IsSet = false;
+
+public:
+  EnvironmentOverride(const wxString &name, const wxString &value);
+  ~EnvironmentOverride();
+};
+
+EnvironmentOverride::EnvironmentOverride(
+  const wxString &name, const wxString &value)
+  : m_name(name) {
+  if (!value.IsEmpty() && !wxGetEnv(name, nullptr))
+    m_IsSet = wxSetEnv(name, value);
+}
+
+EnvironmentOverride::~EnvironmentOverride() {
+  if (m_IsSet)
+    wxUnsetEnv(m_name);
+}
 static const char *CLIENT_NAME = "GrandOrgueAudio";
 static const wxString DEVICE_NAME = "Native Output";
 
@@ -115,8 +149,21 @@ void GOSoundJackPort::Open() {
 
   jack_status_t jack_status;
 
-  mp_JackClient
-    = jack_client_open(CLIENT_NAME, JACK_OPTIONS, &jack_status, nullptr);
+  {
+    // On PipeWire, ask for the configured buffer size (PipeWire plays every
+    // client at the smallest one asked for), and see the default output as
+    // the system's ports, to connect to it. A JACK server ignores both.
+    const EnvironmentOverride latency(
+      wxT("PIPEWIRE_LATENCY"),
+      wxString::Format(wxT("%u/%u"), m_SamplesPerBuffer, m_SampleRate));
+    const EnvironmentOverride props(
+      wxT("PIPEWIRE_PROPS"),
+      m_IsToConnectOutputs ? wxT("{ jack.default-as-system = true }")
+                           : wxT(""));
+
+    mp_JackClient
+      = jack_client_open(CLIENT_NAME, JACK_OPTIONS, &jack_status, nullptr);
+  }
 
   if (!mp_JackClient) {
     if (jack_status & JackServerFailed)
@@ -132,6 +179,9 @@ void GOSoundJackPort::Open() {
 
   const jack_nframes_t sampleRate = jack_get_sample_rate(mp_JackClient);
   const jack_nframes_t samplesPerBuffer = jack_get_buffer_size(mp_JackClient);
+  const char *pVersion = jack_get_version_string();
+
+  m_IsPipeWire = pVersion && std::strstr(pVersion, "PipeWire");
 
   if (sampleRate != m_SampleRate)
     throw wxString::Format(
@@ -139,7 +189,9 @@ void GOSoundJackPort::Open() {
       "GrandOrgue audio settings.",
       m_Name,
       sampleRate);
-  if (samplesPerBuffer != m_SamplesPerBuffer)
+  // PipeWire plays smaller blocks when another client asks for them; m_Fifo
+  // bridges them
+  if (samplesPerBuffer != m_SamplesPerBuffer && !m_IsPipeWire)
     throw wxString::Format(
       "Device %s wants a different samples per buffer settings: %d.\nPlease "
       "adjust the GrandOrgue audio settings.",
@@ -182,6 +234,63 @@ void GOSoundJackPort::StartStream() {
   m_IsStarted = true;
   if (jack_activate(mp_JackClient))
     throw wxString::Format("Cannot activate the JACK client");
+  if (m_IsToConnectOutputs)
+    ConnectOutputs();
+}
+
+/* the order a person reads them in: playback_2 before playback_10 */
+static bool is_port_before(const std::string &a, const std::string &b) {
+  return a.size() != b.size() ? a.size() < b.size() : a < b;
+}
+
+void GOSoundJackPort::ConnectOutputs() {
+  const char **pTargets = jack_get_ports(
+    mp_JackClient,
+    "^system:playback_",
+    JACK_DEFAULT_AUDIO_TYPE,
+    JackPortIsInput);
+
+  if (!pTargets)
+    pTargets = jack_get_ports(
+      mp_JackClient,
+      nullptr,
+      JACK_DEFAULT_AUDIO_TYPE,
+      JackPortIsInput | JackPortIsPhysical);
+  if (pTargets) {
+    std::vector<std::string> targets;
+
+    for (const char **ppTarget = pTargets; *ppTarget; ++ppTarget)
+      targets.emplace_back(*ppTarget);
+    jack_free(pTargets);
+    std::sort(targets.begin(), targets.end(), is_port_before);
+
+    const unsigned nTargets = targets.size();
+
+    // a mono output gets every channel
+    for (unsigned channelI = 0; channelI < m_Channels && nTargets; ++channelI) {
+      jack_port_t *pPort = mp_JackOutPorts[channelI];
+
+      if (!jack_port_connected(pPort)) {
+        const std::string &target = targets[channelI % nTargets];
+
+        if (jack_connect(mp_JackClient, jack_port_name(pPort), target.c_str()))
+          wxLogWarning(
+            "Could not connect %s to %s", jack_port_name(pPort), target);
+      }
+    }
+  }
+}
+
+bool GOSoundJackPort::GetDictatedFormat(
+  unsigned &outSampleRate, unsigned &outSamplesPerBuffer) {
+  const GOSoundJackServerInfo info = GOSoundJackServerInfo::query();
+
+  if (info.isAvailable) {
+    outSampleRate = info.sampleRate;
+    // PipeWire plays at the buffer size the port asks for when it opens
+    outSamplesPerBuffer = info.isPipeWire ? 0 : info.samplesPerBuffer;
+  }
+  return info.isAvailable;
 }
 
 wxString GOSoundJackPort::getName() {
