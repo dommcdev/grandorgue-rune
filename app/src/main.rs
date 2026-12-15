@@ -74,6 +74,7 @@ fn main() {
         .find(|a| ui::is_organ_file(std::path::Path::new(a)) && std::path::Path::new(a).is_file());
     // closing the main window quits: stop the engine (it closes audio and saves its settings)
     let app = rune::App::new(spec)
+        .compositor(ui::gfx::Gfx::default())
         .on_close_request(|s: &mut State, _| {
             // ask first when the organ's combinations or settings changed
             if s.es.organ.as_ref().is_some_and(|o| o.modified) {
@@ -89,7 +90,8 @@ fn main() {
     let app = app.on_ready(move |_| {
         let handle = start.clone();
         let open_at_start = open_at_start.clone();
-        start.update(move |s: &mut State, _| {
+        start.update(move |s: &mut State, tx: &mut Tx| {
+            ui::style::add_fonts(tx);
             s.handle = Some(handle);
             s.open_at_start = open_at_start;
             s.start_engine();

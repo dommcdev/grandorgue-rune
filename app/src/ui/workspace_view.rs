@@ -107,6 +107,7 @@ pub fn pop_out(s: &mut State, tab: Tab, tx: &mut Tx) {
         size,
         window_view,
     )
+    .compositor(crate::ui::gfx::Gfx::default())
     .on_close(window_closed);
     tx.open_shared_window(spec);
 }

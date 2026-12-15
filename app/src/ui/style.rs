@@ -1,33 +1,39 @@
 //! Shared look: the component kit and the small building blocks every view uses.
 //!
-//! The organ's console is what people look at; the interface around it stays quiet. Type
-//! hierarchy: a page title (20/600), group titles (13/500, muted), row labels (14/400) and,
-//! rarely, a secondary line (13/400, muted). Groups are set apart by space and a shared
-//! background, not by rules and capitals. Brass marks only what is on or chosen.
+//! The "ebony" look: a warm near-black case, ivory for what is on or chosen, brass for accents,
+//! lit by a desk lamp over the window (see [`gfx`](super::gfx)). The organ's console is what
+//! people look at; the interface around it stays quiet. Type hierarchy: a page title (serif,
+//! 26), group titles (serif, 15/600), row labels (14/400) and, rarely, a secondary line (13/400,
+//! muted). Groups are set apart by space and a raised panel, not by rules and capitals.
 
 use std::sync::OnceLock;
 
-use rune::{col, el, icon, row, text, Color, El, Icon, Live, TextStyle};
-use rune_kit::{Kit, PaletteSeed};
+use rune::{col, el, icon, row, text, Color, El, Family, Icon, Live, TextStyle, Tx};
+use rune_kit::{Kit, PaletteFocus, PaletteSeed};
 
 use crate::icons;
+use crate::ui::gfx::{mat, mk, node};
 
-/// The kit for the window's appearance: neutral greys with a warm brass accent.
+/// The kit for the window's appearance: warm ebony in the dark, parchment in the light, with
+/// ivory for what is chosen and a brass accent.
 pub fn kit(dark: bool) -> &'static Kit {
     static DARK: OnceLock<Kit> = OnceLock::new();
     static LIGHT: OnceLock<Kit> = OnceLock::new();
     let build = |dark: bool| {
-        let base = Kit::neutral(dark);
-        let seed = PaletteSeed {
-            bg: base.c.bg_base,
-            fg: base.c.text_base,
-            accent: if dark {
-                Color::srgb(0xD9A441)
-            } else {
-                Color::srgb(0xA8701A)
-            },
+        let seed = if dark {
+            PaletteSeed {
+                bg: Color::srgb(0x17120E),
+                fg: Color::srgb(0xECE3D3),
+                accent: Color::srgb(0xD4A64C),
+            }
+        } else {
+            PaletteSeed {
+                bg: Color::srgb(0xF4EFE6),
+                fg: Color::srgb(0x2B241B),
+                accent: Color::srgb(0x9A6B1F),
+            }
         };
-        let mut k = Kit::from_palette(seed);
+        let mut k = Kit::from_palette_focus(seed, PaletteFocus::Accent);
         k.dark = dark;
         k
     };
@@ -36,6 +42,47 @@ pub fn kit(dark: bool) -> &'static Kit {
     } else {
         LIGHT.get_or_init(|| build(false))
     }
+}
+
+/// The serif the organ's own words are set in: titles, division and stop names.
+pub const SERIF: Family = Family::Named("Libertinus Serif");
+const DISPLAY: Family = Family::Named("Libertinus Serif Display");
+
+/// Registers the bundled serif (Libertinus, SIL Open Font License; see `assets/fonts`), so the
+/// look doesn't depend on the fonts installed.
+pub fn add_fonts(tx: &mut Tx) {
+    for bytes in [
+        &include_bytes!("../../assets/fonts/LibertinusSerif-Regular.otf")[..],
+        &include_bytes!("../../assets/fonts/LibertinusSerif-Semibold.otf")[..],
+        &include_bytes!("../../assets/fonts/LibertinusSerifDisplay-Regular.otf")[..],
+    ] {
+        tx.add_font(bytes);
+    }
+}
+
+pub fn serif(size: f32, weight: f32) -> TextStyle {
+    TextStyle {
+        line_height: (size * 1.25).round(),
+        ..TextStyle::new(size, weight).family(SERIF)
+    }
+}
+
+/// Tracked serif capitals, as engraved on a nameplate.
+pub fn engraved(size: f32) -> TextStyle {
+    TextStyle {
+        tracking: size * 0.19,
+        ..serif(size, 600.0)
+    }
+}
+
+/// A mark for [`El::mark`]: how the element stands on the lit window (see [`gfx`](super::gfx)).
+pub fn lit(material: u8) -> u32 {
+    mk(material, node::NONE)
+}
+
+/// A mark for an element with a thin rim of brushed gold.
+pub fn gilded(material: u8) -> u32 {
+    mk(material, node::GOLD)
 }
 
 pub const OK: u32 = 0x3FB950;
@@ -48,8 +95,8 @@ pub fn glyph(i: &'static Icon, size: f32, color: Color) -> El {
 pub fn page_title(k: &Kit, title: &str) -> El {
     text(title.to_owned())
         .font(TextStyle {
-            line_height: 26.0,
-            ..TextStyle::new(20.0, 600.0)
+            line_height: 32.0,
+            ..TextStyle::new(28.0, 400.0).family(DISPLAY)
         })
         .color(k.c.text_base)
 }
@@ -60,8 +107,8 @@ pub fn group(k: &Kit, title: &str, rows: Vec<El>) -> El {
     if !title.is_empty() {
         c = c.child(
             text(title.to_owned())
-                .font(k.ty.text_small_medium)
-                .color(k.c.text_muted)
+                .font(serif(15.5, 600.0))
+                .color(k.c.text_base)
                 .pl(2.0),
         );
     }
@@ -70,15 +117,22 @@ pub fn group(k: &Kit, title: &str, rows: Vec<El>) -> El {
 
 /// Rows on one rounded background, with hairlines between them.
 pub fn rows_box(k: &Kit, rows: Vec<El>) -> El {
-    let mut body = col().w_full().radius(10.0).fill(k.c.surface_raised_base);
+    let mut body = col()
+        .w_full()
+        .radius(10.0)
+        .fill(k.c.surface_raised_base)
+        .mark(lit(mat::PANEL));
     let n = rows.len();
     for (i, r) in rows.into_iter().enumerate() {
         body = body.child(r);
         if i + 1 < n {
             body = body.child(
-                el().w_full()
-                    .pl(16.0)
-                    .child(el().h(1.0).w_full().fill(k.c.border_weak)),
+                el().w_full().pl(16.0).child(
+                    el().h(1.0)
+                        .w_full()
+                        .fill(k.c.border_weak)
+                        .mark(lit(mat::FLAT)),
+                ),
             );
         }
     }
@@ -181,11 +235,19 @@ pub fn disclosure(k: &Kit, key: &str, label: &str, open: bool) -> El {
         .expanded(open)
         .focusable(true)
         .child(glyph(
-            if open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT_SMALL },
+            if open {
+                &icons::CHEVRON_DOWN
+            } else {
+                &icons::CHEVRON_RIGHT_SMALL
+            },
             16.0,
             k.c.icon_muted,
         ))
-        .child(text(label.to_owned()).font(k.ty.ui_medium).color(k.c.text_muted))
+        .child(
+            text(label.to_owned())
+                .font(k.ty.ui_medium)
+                .color(k.c.text_muted),
+        )
 }
 
 /// One quiet line under a group, for guidance that applies to the whole group.
@@ -257,7 +319,10 @@ pub fn led(color: Color, size: f32, glow: &Live<f32>) -> El {
 
 /// A steady status light.
 pub fn dot(color: Color, size: f32) -> El {
-    el().size(size, size).radius(size / 2.0).fill(color)
+    el().size(size, size)
+        .radius(size / 2.0)
+        .fill(color)
+        .mark(lit(mat::LED))
 }
 
 pub fn badge(k: &Kit, label: &str, color: Color) -> El {
