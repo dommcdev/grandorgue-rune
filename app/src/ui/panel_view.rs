@@ -16,7 +16,7 @@ use serde_json::json;
 
 use crate::app::State;
 use crate::model::{Op, PanelData};
-use crate::ui::{gfx, style};
+use crate::ui::style;
 
 /// One panel point is this many points of line height per font point, as the wx panels drew
 /// text whatever the screen's resolution (62 pixels of line height for 39 points).
@@ -114,7 +114,6 @@ pub fn panel_view(s: &State, index: usize, area: &str, cx: &mut Cx<State>) -> El
             .h_full()
             .center()
             .fill(Color::srgb(0x111111))
-            .mark(style::lit(gfx::mat::UNLIT))
             .child(style::dim_text(k, "Drawing the panel…"));
     };
     let space = cx.layout_size(area).unwrap_or([panel.width, panel.height]);
@@ -181,7 +180,5 @@ pub fn panel_view(s: &State, index: usize, area: &str, cx: &mut Cx<State>) -> El
         .min_h(0.0)
         .center()
         .fill(Color::srgb(0x0E0E0E))
-        // the organ's own pictures keep their colours: the window's lamp doesn't light them
-        .mark(style::lit(gfx::mat::UNLIT))
         .child(canvas)
 }

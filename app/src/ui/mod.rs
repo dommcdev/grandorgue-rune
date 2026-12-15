@@ -2,7 +2,6 @@
 //! notices over them.
 
 pub mod dialogs;
-pub mod gfx;
 pub mod library;
 pub mod log_view;
 pub mod midi_objects;
