@@ -56,6 +56,8 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .focusable(true)
                 .on_press(move |s: &mut State| {
                     s.post(json!({"cmd": "setStop", "id": id, "on": !on}));
+                    // the engine answers in order, so this reads the stop as just set
+                    s.refresh_stops();
                 })
                 .child(el().size(8.0, 8.0).radius(4.0).fill(if on {
                     accent
