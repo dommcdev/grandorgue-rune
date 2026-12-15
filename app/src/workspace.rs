@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use rune_kit::shell::{DockEdge, DockLayout, TabDragState};
+use rune_kit::shell::{DockDropTarget, DockEdge, DockLayout, TabDragState};
 use serde::{Deserialize, Serialize};
 
 /// What a tab shows.
@@ -86,6 +86,10 @@ pub struct Workspace {
     next_id: u32,
     /// Tabs in windows of their own
     pub windows: Vec<Tab>,
+    /// The dock's rect in window points, for dropping a dragged tab
+    pub rect: Option<[f32; 4]>,
+    /// Where a dragged tab would drop now
+    pub drop: Option<DockDropTarget<u32>>,
 }
 
 impl Default for Workspace {
@@ -104,6 +108,8 @@ impl Workspace {
             focused: 1,
             next_id: 2,
             windows: Vec::new(),
+            rect: None,
+            drop: None,
         }
     }
 
@@ -196,8 +202,10 @@ impl Workspace {
 
     fn reset_to(&mut self, tab: Tab) {
         let windows = std::mem::take(&mut self.windows);
+        let rect = self.rect;
         *self = Workspace::new(tab);
         self.windows = windows;
+        self.rect = rect;
     }
 
     /// Moves a tab into a new group docked at `edge` of the group `target`.
@@ -205,15 +213,82 @@ impl Workspace {
         let Some((from, i)) = self.find(tab) else {
             return;
         };
+        self.split_at(tab, from, i, target, edge, 0.5);
+    }
+
+    fn split_at(
+        &mut self,
+        tab: &Tab,
+        from: u32,
+        i: usize,
+        target: u32,
+        edge: DockEdge,
+        ratio: f32,
+    ) {
         if from == target && self.groups.get(&from).is_some_and(|g| g.tabs.len() == 1) {
             return; // nothing to split from
         }
         let id = self.next_id;
         self.next_id += 1;
         self.groups.insert(id, Group::new(tab.clone()));
-        self.layout.dock_at_leaf(id, &target, edge, 0.5);
+        self.layout.dock_at_leaf(id, &target, edge, ratio);
         self.focused = id;
         self.close_at(from, i);
+    }
+
+    /// Whether dropping a tab on `target` would leave the workspace as it is.
+    pub fn drop_is_noop(&self, tab: &Tab, target: &DockDropTarget<u32>) -> bool {
+        let Some((from, _)) = self.find(tab) else {
+            return true;
+        };
+        let lone = self.groups.get(&from).is_some_and(|g| g.tabs.len() == 1);
+        match target {
+            DockDropTarget::Leaf { pane, edge } => *pane == from && (lone || edge.is_center()),
+            DockDropTarget::Outer(_) => lone && self.groups.len() == 1,
+            DockDropTarget::Empty => true,
+        }
+    }
+
+    /// Drops a dragged tab on `target`: into another group at its centre, or into a new group
+    /// docked at a group's edge or the workspace's outer edge, taking `ratio` of the split.
+    pub fn drop_tab(&mut self, tab: &Tab, target: &DockDropTarget<u32>, ratio: f32) {
+        if self.drop_is_noop(tab, target) {
+            return;
+        }
+        let Some((from, i)) = self.find(tab) else {
+            return;
+        };
+        match target {
+            DockDropTarget::Leaf {
+                pane,
+                edge: DockEdge::Center,
+            } => {
+                if let Some(g) = self.groups.get_mut(pane) {
+                    let at = (g.active + 1).min(g.tabs.len());
+                    g.tabs.insert(at, tab.clone());
+                    g.active = at;
+                    self.focused = *pane;
+                    self.close_at(from, i);
+                }
+            }
+            DockDropTarget::Leaf { pane, edge } => self.split_at(tab, from, i, *pane, *edge, ratio),
+            DockDropTarget::Outer(edge) => {
+                let id = self.next_id;
+                self.next_id += 1;
+                self.groups.insert(id, Group::new(tab.clone()));
+                self.layout.dock_at_root(id, *edge, ratio);
+                self.focused = id;
+                self.close_at(from, i);
+            }
+            DockDropTarget::Empty => {}
+        }
+    }
+
+    /// Closes a group and every tab in it.
+    pub fn close_group(&mut self, id: u32) {
+        if self.groups.contains_key(&id) {
+            self.remove_group(id);
+        }
     }
 
     /// Takes a tab out of the dock into a window of its own.
@@ -286,6 +361,51 @@ mod tests {
     fn closing_everything_leaves_the_library() {
         let mut ws = Workspace::new(Tab::Panel(0));
         ws.close(&Tab::Panel(0));
+        assert_eq!(ws.visible_tabs(), vec![Tab::Library]);
+    }
+
+    #[test]
+    fn dropping_a_tab_on_an_edge_splits_and_on_a_centre_moves_it() {
+        let mut ws = Workspace::new(Tab::Panel(0));
+        ws.open(Tab::Panel(1));
+        ws.open(Tab::Panel(2));
+        let right = DockDropTarget::Leaf {
+            pane: 1,
+            edge: DockEdge::Right,
+        };
+        ws.drop_tab(&Tab::Panel(2), &right, 0.5);
+        assert_eq!(ws.groups.len(), 2);
+        let (new, _) = ws.find(&Tab::Panel(2)).unwrap();
+        // dropping the new group's only tab back in the first group's centre merges it back
+        let centre = DockDropTarget::Leaf {
+            pane: 1,
+            edge: DockEdge::Center,
+        };
+        ws.drop_tab(&Tab::Panel(2), &centre, 0.5);
+        assert_eq!(ws.groups.len(), 1);
+        assert!(!ws.groups.contains_key(&new));
+        assert_eq!(ws.find(&Tab::Panel(2)).map(|f| f.0), Some(1));
+        // a drop on its own group's centre does nothing
+        ws.drop_tab(&Tab::Panel(2), &centre, 0.5);
+        assert_eq!(ws.groups[&1].tabs.len(), 3);
+        ws.drop_tab(
+            &Tab::Panel(0),
+            &DockDropTarget::Outer(DockEdge::Bottom),
+            0.25,
+        );
+        assert_eq!(ws.layout.pane_count(), 2);
+    }
+
+    #[test]
+    fn closing_a_group_closes_all_its_tabs() {
+        let mut ws = Workspace::new(Tab::Panel(0));
+        ws.open(Tab::Panel(1));
+        ws.split(&Tab::Panel(1), 1, DockEdge::Right);
+        let (id, _) = ws.find(&Tab::Panel(1)).unwrap();
+        ws.close_group(id);
+        assert_eq!(ws.groups.len(), 1);
+        assert!(!ws.is_open(&Tab::Panel(1)));
+        ws.close_group(1);
         assert_eq!(ws.visible_tabs(), vec![Tab::Library]);
     }
 

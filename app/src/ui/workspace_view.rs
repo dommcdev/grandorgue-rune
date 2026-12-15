@@ -5,7 +5,8 @@ use std::collections::HashMap;
 
 use rune::{col, el, row, text, Cx, El, SharedWindowSpec, Tx};
 use rune_kit::shell::{
-    Dock, DockEdge, TabItem, TabOrientation, TabReorder, TabStrip, TabTearOut, TearOutSpec,
+    Dock, DockDropTarget, DockEdge, DockZoneConfig, TabItem, TabOrientation, TabReorder, TabStrip,
+    TabTearMove, TabTearOut, TearOutSpec, resolve_drop_target,
 };
 use rune_kit::{IconButton, IconButtonVariant, Kit};
 
@@ -166,6 +167,25 @@ fn window_closed(s: &mut State, tx: &mut Tx) {
     }
 }
 
+/// Where a tab dragged out of its strip drops: the group or edge under the pointer.
+fn zones() -> DockZoneConfig {
+    DockZoneConfig::default().outer_edge_band(16.0)
+}
+
+/// Where the tab at `index` of group `gid` would drop with the pointer at `point` (window
+/// points): `None` outside the dock, `Some(None)` over it where a drop changes nothing.
+fn drop_target(
+    s: &State,
+    gid: u32,
+    index: usize,
+    point: [f32; 2],
+) -> Option<Option<DockDropTarget<u32>>> {
+    let tab = s.ws.groups.get(&gid)?.tabs.get(index)?;
+    let rect = s.ws.rect?;
+    let target = resolve_drop_target(&s.ws.layout, rect, point, zones())?;
+    Some((!s.ws.drop_is_noop(tab, &target)).then_some(target))
+}
+
 fn group_view(s: &State, gid: u32, cx: &mut Cx<State>, k: &'static Kit, layer: &mut Vec<El>) -> El {
     let Some(group) = s.ws.groups.get(&gid) else {
         return el();
@@ -192,7 +212,10 @@ fn group_view(s: &State, gid: u32, cx: &mut Cx<State>, k: &'static Kit, layer: &
                 .or_insert_with(|| crate::workspace::Group::empty())
                 .drag
         })
-        .tear_out(Some(TearOutSpec::default()))
+        .tear_out(Some(TearOutSpec {
+            lone: true, // a group's only tab can move to another group too
+            ..TearOutSpec::default()
+        }))
         .close_icon(&icons::CLOSE)
         .on_select(select)
         .on_close(close)
@@ -205,13 +228,35 @@ fn group_view(s: &State, gid: u32, cx: &mut Cx<State>, k: &'static Kit, layer: &
                 }
             }
         })
+        .on_tear_move(move |s: &mut State, t: TabTearMove, tx: &mut Tx| {
+            let next = if t.torn {
+                drop_target(s, gid, t.index, t.window_point).flatten()
+            } else {
+                None
+            };
+            if s.ws.drop == next {
+                tx.live_only();
+            } else {
+                s.ws.drop = next;
+            }
+        })
         .on_tear_out(move |s: &mut State, t: TabTearOut, tx: &mut Tx| {
-            if let Some(tab) =
+            s.ws.drop = None;
+            let Some(tab) =
                 s.ws.groups
                     .get(&gid)
                     .and_then(|g| g.tabs.get(t.index).cloned())
-            {
-                pop_out(s, tab, tx);
+            else {
+                return;
+            };
+            // over the dock: tile it there; outside it (the toolbar, another app): a window
+            match t.window_point.and_then(|p| drop_target(s, gid, t.index, p)) {
+                Some(Some(target)) => {
+                    let ratio = zones().split_ratio_for(&target);
+                    s.ws.drop_tab(&tab, &target, ratio);
+                }
+                Some(None) => {}
+                None => pop_out(s, tab, tx),
             }
         })
         .build_layered(k, layer);
@@ -304,15 +349,29 @@ pub fn view(s: &State, cx: &mut Cx<State>, layer: &mut Vec<El>) -> El {
             .map(|id| (*id, group_view(s, *id, cx, k, layer)))
             .collect(),
     );
-    Dock::new(&s.ws.layout, move |id: &u32| {
+    // the drop preview shows only while a tab is torn out (an Escape ends the drag unannounced)
+    let hovered =
+        s.ws.drop
+            .as_ref()
+            .filter(|_| s.ws.groups.values().any(|g| g.drag.torn_out()));
+    let dock = Dock::new(&s.ws.layout, move |id: &u32| {
         built.borrow_mut().remove(id).unwrap_or_else(el)
     })
     .key("dock")
+    .zones(zones())
+    .hovered(hovered)
     .min_pane_size(180.0)
     .divider_width(1.0)
     .divider_color(k.c.border_weak)
     .on_ratio_change(|s: &mut State, path, ratio| {
         s.ws.layout.set_ratio(&path, ratio);
     })
-    .build(k)
+    .build(k);
+    el().key("dock-area")
+        .w_full()
+        .h_full()
+        .min_w(0.0)
+        .min_h(0.0)
+        .on_layout(|s: &mut State, rect| s.ws.rect = Some(rect))
+        .child(dock)
 }

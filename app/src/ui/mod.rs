@@ -178,6 +178,18 @@ pub fn on_key(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
                 crate::settings::open(s, "general", tx);
                 true
             }
+            _ if event.is_command('w') => {
+                // a popped-out tab's window closes; in the main window, the focused pane
+                match tx.window_key().and_then(Tab::from_key) {
+                    Some(tab) => {
+                        s.ws.windows.retain(|t| *t != tab);
+                        tx.close_window();
+                    }
+                    None => s.ws.close_group(s.ws.focused),
+                }
+                s.sync_open_panels();
+                true
+            }
             _ if event.is_command('q') => {
                 s.request(Then::Quit, tx);
                 true
